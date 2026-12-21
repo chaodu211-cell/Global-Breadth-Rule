@@ -1,0 +1,13 @@
+{"rows":[
+{"date":"2008-07-04","side":"买入","bofa":"买入信号","bofa_value":null,"replica_value":0.875,"replica_count":"42/48","replica_signal":"2008-07-10","lag_days":4.0},
+{"date":"2008-08-08","side":"买入","bofa":"买入信号","bofa_value":null,"replica_value":0.875,"replica_count":"42/48","replica_signal":"2008-08-12","lag_days":2.0},
+{"date":"2009-02-02","side":"买入","bofa":"2009年2月买入信号（日期由“其后1个月ACWI跌13.3%”反推）","bofa_value":null,"replica_value":0.9565,"replica_count":"44/46","replica_signal":"2009-02-02","lag_days":0.0},
+{"date":"2013-06-24","side":"买入","bofa":"45个市场中43个超卖（2013-06-26报道）","bofa_value":0.9555555556,"replica_value":0.9556,"replica_count":"43/45","replica_signal":"2013-06-24","lag_days":0.0},
+{"date":"2022-05-09","side":"买入","bofa":"买入信号","bofa_value":null,"replica_value":0.8298,"replica_count":"39/47","replica_signal":"2022-05-12","lag_days":3.0},
+{"date":"2022-06-13","side":"买入","bofa":"买入信号","bofa_value":null,"replica_value":0.8936,"replica_count":"42/47","replica_signal":"2022-06-13","lag_days":0.0},
+{"date":"2022-09-22","side":"买入","bofa":"买入信号","bofa_value":null,"replica_value":0.9362,"replica_count":"44/47","replica_signal":"2022-09-22","lag_days":0.0},
+{"date":"2022-10-07","side":"买入","bofa":"买入信号（2022年第4次）","bofa_value":null,"replica_value":0.9362,"replica_count":"44/47","replica_signal":"2022-09-22","lag_days":-11.0},
+{"date":"2026-01-28","side":"卖出","bofa":"约89%站上两条均线，触发卖出信号（1月28日当周）","bofa_value":0.89,"replica_value":0.9362,"replica_count":"44/47","replica_signal":"2026-01-02","lag_days":-18.0},
+{"date":"2026-12-08","side":"买入","bofa":"前一周读数64%","bofa_value":0.64,"replica_value":0.6383,"replica_count":"30/47","replica_signal":null,"lag_days":null},
+{"date":"2026-12-15","side":"买入","bofa":"周二触发买入信号，读数91%","bofa_value":0.91,"replica_value":0.8723,"replica_count":"41/47","replica_signal":"2026-12-16","lag_days":1.0}
+]}

@@ -1,0 +1,12 @@
+{"rows":[
+{"bench":"ACWI","kind":"buy","group":"复刻版买入信号","n":27,"hit1m":0.5385,"avg1m":0.0044,"hit4m":0.6923,"avg4m":0.0418},
+{"bench":"ACWI","kind":"sell","group":"复刻版卖出信号","n":37,"hit1m":0.7297,"avg1m":0.0127,"hit4m":0.6757,"avg4m":0.0421},
+{"bench":"ACWI","kind":"base","group":"任意交易日（基准）","n":6753,"hit1m":0.6187,"avg1m":0.0053,"hit4m":0.6695,"avg4m":0.0231},
+{"bench":"IXIC","kind":"buy","group":"复刻版买入信号","n":27,"hit1m":0.5385,"avg1m":0.0079,"hit4m":0.7692,"avg4m":0.0713},
+{"bench":"IXIC","kind":"sell","group":"复刻版卖出信号","n":37,"hit1m":0.7297,"avg1m":0.0143,"hit4m":0.7568,"avg4m":0.0462},
+{"bench":"IXIC","kind":"base","group":"任意交易日（基准）","n":6509,"hit1m":0.6281,"avg1m":0.0089,"hit4m":0.6991,"avg4m":0.0389},
+{"bench":"NDX","kind":"buy","group":"复刻版买入信号","n":27,"hit1m":0.5769,"avg1m":0.0087,"hit4m":0.7308,"avg4m":0.0739},
+{"bench":"NDX","kind":"sell","group":"复刻版卖出信号","n":37,"hit1m":0.7027,"avg1m":0.0163,"hit4m":0.8108,"avg4m":0.0498},
+{"bench":"NDX","kind":"base","group":"任意交易日（基准）","n":6509,"hit1m":0.6274,"avg1m":0.0096,"hit4m":0.72,"avg4m":0.0425},
+{"bench":"ACWI","kind":"bofa","group":"美银公布的买入信号","n":24,"hit1m":0.75,"avg1m":0.021,"hit4m":0.79,"avg4m":0.04}
+]}
