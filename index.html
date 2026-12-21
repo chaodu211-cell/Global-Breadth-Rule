@@ -116,6 +116,13 @@ window.dash = (() => {
 .gb-notes summary{cursor:pointer;font-weight:var(--cds-font-weight-medium);min-height:32px}
 .gb-notes li{margin:6px 0;max-width:90ch}
 .gb-notes code{font-size:13px}
+.gb-slider{display:block;margin-top:6px;touch-action:none}
+.gb-mini{fill:var(--cds-chart-muted);opacity:.55}
+.gb-mini-sig line{stroke-width:2}
+.gb-brush .selection{fill:var(--series-1);fill-opacity:.14;stroke:var(--series-1);stroke-width:1.5;shape-rendering:crispEdges}
+.gb-brush .overlay{cursor:pointer}
+.gb-grip{fill:var(--color-panel);stroke:var(--series-1);stroke-width:1.5}
+.gb-range{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);margin:4px 0 0}
 </style>
 
 <main class="gb">
@@ -197,13 +204,14 @@ window.dash = (() => {
         <span><i class="gb-sw" style="background:var(--color-fg-muted)"></i><span data-draw="nq-name">纳斯达克综合指数</span>（对数坐标）</span>
       </div>
       <div class="gb-seg" role="group" aria-label="时间范围">
+        <button type="button" class="gb-btn" data-nrange="1y" aria-pressed="false">1年</button>
         <button type="button" class="gb-btn" data-nrange="3y" aria-pressed="false">3年</button>
         <button type="button" class="gb-btn" data-nrange="10y" aria-pressed="false">10年</button>
         <button type="button" class="gb-btn" data-nrange="all" aria-pressed="true">1997年至今</button>
       </div>
     </div>
     <div class="gb-plot dash-skeleton" data-draw="nasdaq-plot"></div>
-    <p class="gb-note">信号点画在信号日当天的收盘点位上；把鼠标移到点上（手机上点按）可以看到信号之后 1 个月、4 个月的涨跌和 4 个月内的最大跌幅。纳斯达克点位来自 Yahoo Finance，价格指数，不含股息。</p>
+    <p class="gb-note">信号点画在信号日当天的收盘点位上；滑块里的蓝色短线是买入信号的位置。把鼠标移到点上（手机上点按）可以看到信号之后 1 个月、4 个月的涨跌和 4 个月内的最大跌幅。纳斯达克点位来自 Yahoo Finance，价格指数，不含股息。</p>
   </section>
 
   <section class="gb-card" id="stats" data-embeddable>
@@ -468,8 +476,9 @@ window.dash = (() => {
     }
   });
 
-  // ---------- Nasdaq with signals
+  // ---------- Nasdaq with signals, plus a time slider (brush over the full history)
   let nrange = 'all';
+  let nSel = null;               // [Date, Date] chosen with the slider; null = use the preset
   const nqBtns = document.querySelectorAll('#nasdaq-chart [data-nq]');
   for (const b of nqBtns) b.addEventListener('click', () => {
     nq = b.dataset.nq;
@@ -477,81 +486,151 @@ window.dash = (() => {
     for (const n of ['nasdaq-plot', 'nq-name', 'nq-short', 'signals-body']) dash.draw(n);
   });
   const nrBtns = document.querySelectorAll('#nasdaq-chart [data-nrange]');
+  const pressRange = (v) => { for (const x of nrBtns) x.setAttribute('aria-pressed', String(x.dataset.nrange === v)); };
   for (const b of nrBtns) b.addEventListener('click', () => {
     nrange = b.dataset.nrange;
-    for (const x of nrBtns) x.setAttribute('aria-pressed', String(x === b));
+    nSel = null;
+    pressRange(nrange);
     dash.draw('nasdaq-plot');
   });
+  const DAY = 864e5, MIN_SPAN = 30 * DAY;
   dash.draw('nasdaq-plot', (el) => {
     const B = dash.data('breadth');
     unskel(el, B.status);
     if (B.status !== 'ok') { el.replaceChildren(); el.textContent = failText(B.status, '纳斯达克点位'); return; }
     const K = NQ[nq].key;
     const full = breadthRows().filter((r) => r[nq] > 0);
-    if (!full.length) { el.replaceChildren(); el.textContent = '—'; return; }
-    const last = full[full.length - 1].d;
-    const yrs = { '3y': 3, '10y': 10 }[nrange];
-    const start = yrs ? d3.utcYear.offset(last, -yrs) : full[0].d;
-    const all = full.filter((r) => r.d >= start);
+    if (full.length < 2) { el.replaceChildren(); el.textContent = '—'; return; }
+    const first = full[0].d, last = full[full.length - 1].d;
+    const presetDom = () => {
+      const yrs = { '1y': 1, '3y': 3, '10y': 10 }[nrange];
+      return [yrs ? new Date(Math.max(+first, +d3.utcYear.offset(last, -yrs))) : first, last];
+    };
+    const clamp = ([a, b]) => [new Date(Math.max(+first, +a)), new Date(Math.min(+last, +b))];
+    let dom = nSel ? clamp(nSel) : presetDom();
+
     const lvl = new Map(full.map((r) => [fD(r.d), r[nq]]));
     const at = (d) => { const i = d3.bisector((r) => r.d).right(full, d) - 1; return i >= 0 ? full[i][nq] : null; };
-    const sig = sigRows().filter((s) => s.d >= start).map((s) => ({ ...s, lv: lvl.get(fD(s.d)) ?? at(s.d) })).filter((s) => s.lv > 0);
+    const sigAll = sigRows().map((s) => ({ ...s, lv: lvl.get(fD(s.d)) ?? at(s.d) })).filter((s) => s.lv > 0);
     const W = Math.max(280, el.clientWidth || 640);
     const H = Math.round(Math.max(260, Math.min(460, W * 0.5)));
     const m = { t: 12, r: 12, b: 26, l: 56 };
-    el.replaceChildren();
-    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
-      .attr('aria-label', NQ[nq].name + '（对数坐标），实心点为全球广度买入信号，空心圈为卖出信号');
-    const x = d3.scaleUtc().domain([start, last]).range([m.l, W - m.r]);
-    const [lo, hi] = d3.extent(all, (r) => r[nq]);
-    const y = d3.scaleLog().domain([lo * 0.95, hi * 1.05]).range([H - m.b, m.t]);
-    const pick = (ks) => { const c = []; for (let e = 2; e <= 6; e++) for (const k of ks) c.push(k * 10 ** e); return c.filter((v) => v >= lo * 0.95 && v <= hi * 1.05); };
-    let ticks = pick([1, 2, 5]);
-    if (ticks.length < 4) ticks = pick([1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8]);
-    if (ticks.length < 3) ticks = y.ticks(4);
-    svg.append('g').attr('class', 'gb-grid').attr('transform', `translate(${m.l},0)`)
-      .call(d3.axisLeft(y).tickValues(ticks).tickSize(-(W - m.l - m.r)).tickFormat(d3.format(',')));
-    svg.append('g').attr('class', 'gb-axis').attr('transform', `translate(0,${H - m.b})`)
-      .call(d3.axisBottom(x).ticks(Math.max(2, Math.floor((W - m.l - m.r) / 80))).tickFormat(tfmt).tickSizeOuter(0));
-    svg.append('path').datum(all).attr('class', 'gb-price').attr('d', d3.line().x((r) => x(r.d)).y((r) => y(r[nq])));
-    const sells = sig.filter((s) => s.side === SELL), buys = sig.filter((s) => s.side === BUY);
-    svg.append('g').selectAll('circle').data(sells).join('circle')
-      .attr('cx', (s) => x(s.d)).attr('cy', (s) => y(s.lv)).attr('r', 4)
-      .style('fill', 'var(--color-panel)').style('stroke', dash.colors[1]).style('stroke-width', 2);
-    svg.append('g').selectAll('circle').data(buys).join('circle').attr('class', 'gb-sig')
-      .attr('cx', (s) => x(s.d)).attr('cy', (s) => y(s.lv)).attr('r', 5).style('fill', dash.colors[0]);
-
-    const ring = svg.append('circle').attr('r', 9).style('fill', 'none').style('stroke', 'var(--color-fg)').style('stroke-width', 1.5).style('display', 'none');
-    const tip = makeTip(el);
-    const bis = d3.bisector((r) => r.d).center;
     const fLv = d3.format(',.0f');
-    const show = (ev) => {
-      const [px, py] = d3.pointer(ev, svg.node());
-      const near = d3.least(sig, (s) => Math.hypot(x(s.d) - px, y(s.lv) - py));
-      if (near && Math.hypot(x(near.d) - px, y(near.lv) - py) < 18) {
-        ring.style('display', null).attr('cx', x(near.d)).attr('cy', y(near.lv));
-        const q = near[K], w = near.ACWI;
-        fillTip(tip, `${fD(near.d)} ${near.side}信号`, [
-          ['读数', `${p1(near.v)}（${near.c}/${near.n}）`],
-          [NQ[nq].short + ' 点位', fLv(near.lv)],
-          [NQ[nq].short + ' 1 个月后', q.r1 == null ? '未满 1 个月' : sgn(q.r1)],
-          [NQ[nq].short + ' 4 个月后', q.r4 == null ? '未满 4 个月' : sgn(q.r4)],
-          [NQ[nq].short + ' 4 个月内最大跌幅', q.r4 == null ? '进行中' : sgn(q.dd)],
-          ['ACWI 1 个月 / 4 个月后', `${w.r1 == null ? '—' : sgn(w.r1)} / ${w.r4 == null ? '—' : sgn(w.r4)}`],
-        ]);
-        placeTip(el, tip, x(near.d), y(near.lv));
-        return;
-      }
-      ring.style('display', 'none');
-      const r = all[bis(all, x.invert(px))];
-      if (!r) return;
-      fillTip(tip, fD(r.d), [[NQ[nq].name, fLv(r[nq])], ['同时跌破两条均线', `${p1(r.b)}（${r.nb}/${r.n}）`]]);
-      placeTip(el, tip, x(r.d), y(r[nq]));
+    const bis = d3.bisector((r) => r.d).center;
+    el.replaceChildren();
+    const mainBox = document.createElement('div');
+    el.appendChild(mainBox);
+    const tip = makeTip(el);
+
+    // main chart, redrawn on every slider move
+    const renderMain = () => {
+      const all = full.filter((r) => r.d >= dom[0] && r.d <= dom[1]);
+      mainBox.replaceChildren();
+      tip.hidden = true;
+      if (all.length < 2) return;
+      const sig = sigAll.filter((s) => s.d >= dom[0] && s.d <= dom[1]);
+      const svg = d3.select(mainBox).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
+        .attr('aria-label', `${NQ[nq].name}（对数坐标）${fD(dom[0])} 至 ${fD(dom[1])}，实心点为全球广度买入信号，空心圈为卖出信号`);
+      const x = d3.scaleUtc().domain(dom).range([m.l, W - m.r]);
+      const [lo, hi] = d3.extent(all, (r) => r[nq]);
+      const y = d3.scaleLog().domain([lo * 0.95, hi * 1.05]).range([H - m.b, m.t]);
+      const pick = (ks) => { const c = []; for (let e = 2; e <= 6; e++) for (const k of ks) c.push(k * 10 ** e); return c.filter((v) => v >= lo * 0.95 && v <= hi * 1.05); };
+      let ticks = pick([1, 2, 5]);
+      if (ticks.length < 4) ticks = pick([1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8]);
+      if (ticks.length < 3) ticks = y.ticks(4).filter((v, i, a) => a.length < 6 || i % 2 === 0);
+      svg.append('g').attr('class', 'gb-grid').attr('transform', `translate(${m.l},0)`)
+        .call(d3.axisLeft(y).tickValues(ticks).tickSize(-(W - m.l - m.r)).tickFormat(d3.format(',')));
+      svg.append('g').attr('class', 'gb-axis').attr('transform', `translate(0,${H - m.b})`)
+        .call(d3.axisBottom(x).ticks(Math.max(2, Math.floor((W - m.l - m.r) / 80))).tickFormat(tfmt).tickSizeOuter(0));
+      svg.append('path').datum(all).attr('class', 'gb-price').attr('d', d3.line().x((r) => x(r.d)).y((r) => y(r[nq])));
+      const sells = sig.filter((s) => s.side === SELL), buys = sig.filter((s) => s.side === BUY);
+      svg.append('g').selectAll('circle').data(sells).join('circle')
+        .attr('cx', (s) => x(s.d)).attr('cy', (s) => y(s.lv)).attr('r', 4)
+        .style('fill', 'var(--color-panel)').style('stroke', dash.colors[1]).style('stroke-width', 2);
+      svg.append('g').selectAll('circle').data(buys).join('circle').attr('class', 'gb-sig')
+        .attr('cx', (s) => x(s.d)).attr('cy', (s) => y(s.lv)).attr('r', 5).style('fill', dash.colors[0]);
+
+      const ring = svg.append('circle').attr('r', 9).style('fill', 'none').style('stroke', 'var(--color-fg)').style('stroke-width', 1.5).style('display', 'none');
+      const show = (ev) => {
+        const [px, py] = d3.pointer(ev, svg.node());
+        const near = d3.least(sig, (s) => Math.hypot(x(s.d) - px, y(s.lv) - py));
+        if (near && Math.hypot(x(near.d) - px, y(near.lv) - py) < 18) {
+          ring.style('display', null).attr('cx', x(near.d)).attr('cy', y(near.lv));
+          const q = near[K], w = near.ACWI;
+          fillTip(tip, `${fD(near.d)} ${near.side}信号`, [
+            ['读数', `${p1(near.v)}（${near.c}/${near.n}）`],
+            [NQ[nq].short + ' 点位', fLv(near.lv)],
+            [NQ[nq].short + ' 1 个月后', q.r1 == null ? '未满 1 个月' : sgn(q.r1)],
+            [NQ[nq].short + ' 4 个月后', q.r4 == null ? '未满 4 个月' : sgn(q.r4)],
+            [NQ[nq].short + ' 4 个月内最大跌幅', q.r4 == null ? '进行中' : sgn(q.dd)],
+            ['ACWI 1 个月 / 4 个月后', `${w.r1 == null ? '—' : sgn(w.r1)} / ${w.r4 == null ? '—' : sgn(w.r4)}`],
+          ]);
+          placeTip(el, tip, x(near.d), y(near.lv));
+          return;
+        }
+        ring.style('display', 'none');
+        const r = all[bis(all, x.invert(px))];
+        if (!r) return;
+        fillTip(tip, fD(r.d), [[NQ[nq].name, fLv(r[nq])], ['同时跌破两条均线', `${p1(r.b)}（${r.nb}/${r.n}）`]]);
+        placeTip(el, tip, x(r.d), y(r[nq]));
+      };
+      svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b)
+        .attr('fill', 'transparent').style('touch-action', 'pan-y')
+        .on('pointermove', show).on('pointerdown', show)
+        .on('pointerleave', () => { ring.style('display', 'none'); tip.hidden = true; });
     };
-    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b)
-      .attr('fill', 'transparent').style('touch-action', 'pan-y')
-      .on('pointermove', show).on('pointerdown', show)
-      .on('pointerleave', () => { ring.style('display', 'none'); tip.hidden = true; });
+
+    // time slider: whole history in miniature, drag the window or its edges
+    const SH = 64, sm = { t: 6, b: 20 };
+    const x2 = d3.scaleUtc().domain([first, last]).range([m.l, W - m.r]);
+    const [lo2, hi2] = d3.extent(full, (r) => r[nq]);
+    const y2 = d3.scaleLog().domain([lo2, hi2]).range([SH - sm.b, sm.t]);
+    const slider = d3.select(el).append('svg').attr('class', 'gb-slider').attr('width', W).attr('height', SH)
+      .attr('role', 'group').attr('aria-label', '时间滑块：拖动选框或两侧手柄选择上图的时间范围');
+    slider.append('path').datum(full).attr('class', 'gb-mini')
+      .attr('d', d3.area().x((r) => x2(r.d)).y0(SH - sm.b).y1((r) => y2(r[nq])));
+    slider.append('g').attr('class', 'gb-mini-sig').selectAll('line').data(sigAll.filter((s) => s.side === BUY)).join('line')
+      .attr('x1', (s) => x2(s.d)).attr('x2', (s) => x2(s.d)).attr('y1', SH - sm.b - 5).attr('y2', SH - sm.b)
+      .style('stroke', dash.colors[0]);
+    slider.append('g').attr('class', 'gb-axis').attr('transform', `translate(0,${SH - sm.b})`)
+      .call(d3.axisBottom(x2).ticks(Math.max(2, Math.floor((W - m.l - m.r) / 80))).tickFormat(d3.utcFormat('%Y年')).tickSizeOuter(0));
+    const label = document.createElement('p');
+    label.className = 'gb-range';
+    el.appendChild(label);
+    const setLabel = () => {
+      const yrs = (dom[1] - dom[0]) / (365.25 * DAY);
+      label.textContent = `显示 ${fD(dom[0])} 至 ${fD(dom[1])}（约 ${yrs >= 1 ? yrs.toFixed(1) + ' 年' : Math.round(yrs * 12) + ' 个月'}）。拖动下方滑块的选框平移，拖动两侧手柄缩放，点空白处恢复全部历史。`;
+    };
+    const grips = slider.append('g').attr('class', 'gb-grips').style('pointer-events', 'none');
+    const gripSel = grips.selectAll('rect').data([0, 1]).join('rect').attr('class', 'gb-grip')
+      .attr('width', 6).attr('height', 22).attr('rx', 3).attr('y', (SH - sm.b + sm.t) / 2 - 11);
+    const placeGrips = (s) => gripSel.attr('x', (i) => s[i] - 3);
+
+    const brush = d3.brushX().extent([[m.l, sm.t - 4], [W - m.r, SH - sm.b]]).handleSize(18)
+      .on('brush end', (ev) => {
+        if (ev.selection) placeGrips(ev.selection);
+        if (!ev.sourceEvent) return;            // moves made in code
+        if (!ev.selection) {                     // click on empty track: back to all history
+          if (ev.type === 'end') { nSel = null; nrange = 'all'; pressRange('all'); dash.draw('nasdaq-plot'); }
+          return;
+        }
+        let [a, b] = ev.selection.map(x2.invert);
+        if (b - a < MIN_SPAN) {
+          if (ev.type !== 'end') return;
+          b = new Date(Math.min(+last, +a + MIN_SPAN)); a = new Date(+b - MIN_SPAN);
+          bG.call(brush.move, [x2(a), x2(b)]);
+        }
+        dom = [a, b];
+        nSel = dom;
+        pressRange(Math.abs(b - last) < 3 * DAY && Math.abs(a - first) < 3 * DAY ? 'all' : '');
+        renderMain();
+        setLabel();
+      });
+    const bG = slider.append('g').attr('class', 'gb-brush').call(brush);
+    grips.raise();
+    bG.call(brush.move, [x2(dom[0]), x2(dom[1])]);
+    renderMain();
+    setLabel();
   });
 
   // ---------- stats
