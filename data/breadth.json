@@ -7617,5 +7617,6 @@
 {"date":"2026-12-15","n":47,"n_below":41,"n_above":4,"pct_below":0.8723,"pct_above":0.0851,"ixic":23106.43,"ndx":25728.48},
 {"date":"2026-12-16","n":47,"n_below":42,"n_above":5,"pct_below":0.8936,"pct_above":0.1064,"ixic":23448.5,"ndx":26252.68},
 {"date":"2026-12-17","n":47,"n_below":41,"n_above":4,"pct_below":0.8723,"pct_above":0.0851,"ixic":24420.18,"ndx":27406.29},
-{"date":"2026-12-18","n":47,"n_below":38,"n_above":4,"pct_below":0.8085,"pct_above":0.0851,"ixic":24888.18,"ndx":27826.76}
+{"date":"2026-12-18","n":47,"n_below":38,"n_above":4,"pct_below":0.8085,"pct_above":0.0851,"ixic":24888.18,"ndx":27826.76},
+{"date":"2026-12-21","n":47,"n_below":38,"n_above":6,"pct_below":0.8085,"pct_above":0.1277,"ixic":25017.28,"ndx":27897.92}
 ]}
