@@ -1,10 +1,12 @@
-name: 每日更新
+name: 数据更新
 
 on:
   schedule:
-    # 06:23 / 14:23 UTC, Tue–Sat: MSCI publishes the previous US session's closes overnight
-    - cron: '23 6 * * 2-6'
-    - cron: '23 14 * * 2-6'
+    # Hourly on weekdays, and on Saturday morning for Friday's closes. GitHub starts scheduled
+    # runs hours late on this repository, so many short runs do better than two well-timed ones.
+    # A run that finds nothing new at MSCI only refreshes the intraday estimate.
+    - cron: '17 * * * 1-5'
+    - cron: '17 0-12 * * 6'
   workflow_dispatch:
   push:
     branches: [main]
@@ -32,33 +34,43 @@ jobs:
 
       - run: pip install -r requirements.txt
 
+      - name: Test
+        if: github.event_name == 'push'
+        run: python -m unittest discover tests
+
       # raw MSCI / Nasdaq levels are cached between runs, never committed
       - uses: actions/cache@v4
         with:
           path: cache
-          key: raw-${{ github.run_id }}
-          restore-keys: raw-
+          key: raw2-${{ github.run_id }}
+          restore-keys: raw2-
 
-      - name: Download data and rebuild
+      - name: Download data, rebuild, compare with BofA
         run: python gbr.py update
+
+      # the page works without the estimate, so a failure here must not hold back the closes
+      - name: Intraday estimate
+        run: python live.py
+        continue-on-error: true
 
       - name: Commit data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data
-          if git diff --cached --quiet -- data ':!data/meta.json'; then
+          # site.json carries the build time and changes on every run; daily.csv only on a new day
+          if git diff --cached --quiet -- data/daily.csv; then
             echo "no new data"
           else
-            git commit -m "数据更新 $(python -c 'import json;print(json.load(open("data/meta.json"))["as_of"])')"
+            git commit -m "数据更新 $(tail -n 1 data/daily.csv | cut -d, -f1)"
             git pull --rebase origin main
             git push origin HEAD:main
           fi
 
-      - name: Stage site (page, derived data, d3 only)
+      - name: Stage site (page, derived data, fonts, d3 only)
         run: |
           mkdir -p _site
-          cp -r index.html .nojekyll data vendor _site/
+          cp -r index.html .nojekyll data fonts vendor _site/
 
       - uses: actions/upload-pages-artifact@v3
         with:

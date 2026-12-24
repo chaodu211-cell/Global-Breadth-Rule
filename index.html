@@ -3,721 +3,483 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>全球广度规则跟踪 · Global Breadth Rule</title>
-<meta name="description" content="复刻美银 Hartnett 的全球广度规则（Global Breadth Rule），每日自动更新，信号标注在纳斯达克走势图上。">
+<title>全球广度规则</title>
+<meta name="claude:search" content="A tracker for BofA's Global Breadth Rule, rebuilt from MSCI country indices: how many of 44 stock markets sit below or above both their 50- and 200-day averages. A sky-blue band shows the current net reading over its history since 2001 with buy signals marked in orange; below it are a what-if slider for each market, the signals on Nasdaq charts, returns after each signal, and a comparison with published readings. In Chinese. Also: market breadth, oversold indicator, Hartnett, Flow Show.">
+<meta name="description" content="复刻美银 Hartnett 的全球广度规则（Global Breadth Rule）：44 个市场里有多少同时跌破或站上 50 日和 200 日均线。">
 <style>
-:root{color-scheme:light dark;
-  --color-fg:#191919;--color-fg-muted:#666;--color-bg:#f6f6f4;--color-panel:#fff;--color-border-line:#e3e3e0;
-  --cds-gap-sm:8px;--cds-gap-md:12px;--cds-gap-lg:20px;--cds-pad-lg:20px;--cds-radius:12px;
-  --cds-font-size-caption:13px;--cds-font-size-heading:18px;--cds-font-weight-medium:600;
-  --cds-chart-grid:#ececea;--cds-chart-axis:#c9c9c6;--cds-chart-reference:#8a8a86;--cds-chart-muted:#b5b5b2;
-  --cds-text-secondary:#666;--cds-surface-popover:#fff;--cds-border:#dcdcd8;--cds-shadow-popover:0 4px 16px rgba(0,0,0,.12);
-  --font-anthropic-serif:Georgia,"Songti SC","Noto Serif CJK SC","Source Han Serif SC",serif;
-  --series-1:#257de0;--series-2:#f47230}
-@media (prefers-color-scheme:dark){:root{
-  --color-fg:#efefef;--color-fg-muted:#9c9c9c;--color-bg:#111;--color-panel:#191919;--color-border-line:#2e2e2e;
-  --cds-chart-grid:#262626;--cds-chart-axis:#444;--cds-chart-reference:#8a8a8a;--cds-chart-muted:#5a5a5a;
-  --cds-text-secondary:#9c9c9c;--cds-surface-popover:#222;--cds-border:#3a3a3a;--cds-shadow-popover:0 4px 16px rgba(0,0,0,.5);
-  --series-1:#338ced;--series-2:#e76624}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;line-height:1.5}
-.page{max-width:1180px;margin:0 auto;padding:28px 20px 48px}
-.dash-skeleton{opacity:.35}
-.gb-foot{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);margin-top:var(--cds-gap-lg)}
-.gb-foot a{color:inherit}
+@font-face{font-family:Outfit;src:url(fonts/outfit.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Inter;src:url(fonts/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:light;--band:#4fb3e8;--bg:#fff;--ink:#10223a;--soft:#4b5c72;--bandsoft:#17385a;--line:#dde5ec;--axis:#9aabbc;
+  --dn:#f26a0a;--up:#1f7fc4;--mid:#8c9caf;--neg:#10223a;--pos:#fff;--tint:#edf6fc;--ring:#fff;--btn:rgba(16,34,58,.12)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--band:#113653;--bg:#0b1726;--ink:#e9f1f8;--soft:#a3b5c8;--bandsoft:#bcd0e2;--line:#21354b;--axis:#4d637a;
+  --dn:#ee7420;--up:#3f9bd8;--mid:#71859b;--neg:#4fb3e8;--pos:#dcebf7;--tint:#122840;--ring:#0b1726;--btn:rgba(233,241,248,.14)}}
+:root[data-theme=dark]{color-scheme:dark;--band:#113653;--bg:#0b1726;--ink:#e9f1f8;--soft:#a3b5c8;--bandsoft:#bcd0e2;--line:#21354b;--axis:#4d637a;
+  --dn:#ee7420;--up:#3f9bd8;--mid:#71859b;--neg:#4fb3e8;--pos:#dcebf7;--tint:#122840;--ring:#0b1726;--btn:rgba(233,241,248,.14)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Inter,"PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",sans-serif;overflow-x:clip}
+.band{padding:clamp(32px,4.4vw,64px) max(16px,calc(50% - 620px))}
+.sky{background:var(--band)}.tint{background:var(--tint)}
+h1,h2,h3,.num{font-family:Outfit,"PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",sans-serif;font-weight:600;margin:0}
+h1,h2{word-break:keep-all;overflow-wrap:anywhere}
+h1{font-size:clamp(28px,4.5vw,52px);line-height:1.16}
+h2{font-size:clamp(24px,3vw,34px);line-height:1.22}
+h3{font-size:18px;line-height:1.3}
+p{margin:0}a{color:inherit;text-underline-offset:3px}
+.lead{max-width:44em;margin-top:10px;color:var(--soft)}
+.note{font-size:14px;color:var(--soft);max-width:56em;margin-top:14px}
+.warn{margin-top:14px;padding:10px 14px;background:var(--bg);border-radius:8px;font-size:15px;max-width:52em}
+
+.mast{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 24px;font-size:14px;color:var(--bandsoft);margin-bottom:14px}
+.mast b{color:var(--ink);font-weight:600}
+.sky .plot{margin-top:12px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;margin-top:clamp(18px,2.4vw,32px)}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 28px;align-content:space-between}
+.figs .num{display:block;font-size:clamp(30px,3.4vw,42px);line-height:1.1}
+.figs .big .num{font-size:clamp(46px,6.6vw,84px);line-height:1;letter-spacing:-.02em}
+.figs .cap{display:block;font-size:14px;line-height:1.5;color:var(--bandsoft);margin-top:6px}
+@media(max-width:899px){.figs .big{grid-column:1/-1}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:900px){.hero{grid-template-columns:300px minmax(0,1fr);gap:44px}.figs{grid-template-columns:minmax(0,1fr)}}
+
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px}
+button{font:inherit;font-size:15px;color:inherit;min-height:44px;padding:0 16px;border:0;border-radius:8px;background:var(--btn);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.sky button[aria-pressed=true]{color:var(--band)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+input[type=range]{-webkit-appearance:none;appearance:none;background:none;height:44px;width:min(340px,100%);margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(var(--ink),var(--ink)) 50%/2px 100% no-repeat,var(--line)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(var(--ink),var(--ink)) 50%/2px 100% no-repeat,var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;background:var(--ink);border:3px solid var(--bg);box-shadow:0 0 0 1px var(--axis)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--ink);border:3px solid var(--bg);box-shadow:0 0 0 1px var(--axis)}
+
+.plot{position:relative;touch-action:pan-y}
+.plot svg{display:block;width:100%;overflow:visible}
+.plot text{font:13px Inter,"PingFang SC","Microsoft YaHei",sans-serif;fill:var(--soft)}
+.sky .plot text,.sky .keys{fill:var(--bandsoft);color:var(--bandsoft)}
+.plot .strong{fill:var(--ink)!important;font-weight:600}
+.grid{stroke:var(--line)}.base{stroke:var(--axis)}
+.ref{stroke:var(--soft);stroke-width:1.5;stroke-dasharray:6 4}.sky .ref,.sky .base{stroke:var(--ink)}
+.cross{stroke:var(--soft)}.sky .cross{stroke:var(--ink)}
+.buy{fill:var(--dn);stroke:var(--ring);stroke-width:2}
+.buy.est{fill:var(--bg);stroke:var(--dn)}.sell{fill:var(--bg);stroke:var(--up);stroke-width:2}
+.tip{position:absolute;z-index:3;pointer-events:none;background:var(--bg);color:var(--ink);border-radius:8px;box-shadow:0 3px 16px rgba(6,18,34,.28);padding:8px 12px;font-size:14px;line-height:1.5;white-space:nowrap}
+.tip span{display:block;color:var(--soft)}.tip b{font-weight:600;color:var(--ink)}
+.keys{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--soft)}
+.keys i,.swatch{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+
+.what{display:grid;grid-template-columns:minmax(0,1fr);gap:8px 40px;margin:20px 0 8px;align-items:end}
+@media(min-width:900px){.what{grid-template-columns:340px minmax(0,1fr)}}
+.what label{display:block;font-size:15px;margin-top:14px}
+.what output{font-weight:600;display:inline-block;min-width:4em}
+.what .num{font-size:clamp(28px,3vw,38px);line-height:1.15}
+.what .num+span{color:var(--soft);margin-left:10px}
+.board{display:grid;grid-template-columns:minmax(0,1fr);gap:0 48px;margin-top:14px;font-size:14px}
+@media(min-width:680px){.board{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(28px,4vw,56px)}}
+.board ol{list-style:none;margin:0;padding:0}
+.board li{display:grid;grid-template-columns:5.2em minmax(0,1fr) 4.4em;gap:10px;align-items:center;height:26px;color:var(--soft)}
+.board li.on{color:var(--ink)}
+.board .v{text-align:right;font-variant-numeric:tabular-nums}
+.board .t{position:relative;height:100%;background:linear-gradient(var(--axis),var(--axis)) 50% 0/1px 100% no-repeat}
+.board .z{position:absolute;top:9px;height:8px;border-radius:4px;background:var(--mid);opacity:.42}
+.board .d{position:absolute;top:7px;width:12px;height:12px;margin-left:-6px;border-radius:50%;border:2px solid var(--bg);background:var(--mid)}
+.board .d.dn{background:var(--dn)}.board .d.up{background:var(--up)}
+.board .head{height:24px;font-size:13px;color:var(--soft)}
+.board .head .t{background:none}.board .head .t span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+@media(max-width:679px){.board ol+ol .head{display:none}}
+
+details{margin-top:22px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+summary::before{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);margin:0 12px 0 4px}
+details[open]>summary::before{transform:rotate(45deg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14.5px;font-variant-numeric:tabular-nums}
+th{font-weight:600;color:var(--soft);text-align:right;padding:8px 10px;border-bottom:1px solid var(--axis);white-space:nowrap}
+td{text-align:right;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+td.l,th.l{text-align:left}td.w{white-space:normal;min-width:15em;color:var(--soft)}
+.slider{margin-top:6px;touch-action:none}
+.brush .selection{fill:var(--up);fill-opacity:.16;stroke:var(--up)}
+
+.strips{display:grid;grid-template-columns:minmax(0,1fr);gap:22px 32px;margin-top:20px}
+@media(min-width:620px){.strips{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1080px){.strips{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.strips p{font-size:14px;color:var(--soft)}.strips p b{color:var(--ink);font-weight:600}
+.match{display:grid;grid-template-columns:minmax(0,1fr);gap:36px 56px;margin-top:24px}
+@media(min-width:960px){.match{grid-template-columns:5fr 6fr}}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:28px}
+.trio .num{display:block;font-size:clamp(26px,3vw,38px);line-height:1.1}
+.trio span+span{display:block;font-size:14px;line-height:1.45;color:var(--soft);margin-top:4px}
+.alts{list-style:none;margin:12px 0 0;padding:0;font-size:14.5px}
+.alts li{display:grid;grid-template-columns:minmax(0,13.5em) minmax(0,1fr) 1.8em;gap:12px;align-items:center;min-height:30px;line-height:1.3}
+.alts i{display:block;height:12px;border-radius:0 4px 4px 0;background:var(--mid)}
+.alts li:first-child i{background:var(--dn)}.alts li:first-child{font-weight:600}
+.alts b{text-align:right;font-weight:600}
+.odd{list-style:none;margin:8px 0 0;padding:0}.odd li{padding:12px 0;border-bottom:1px solid var(--line)}.odd b{font-weight:600}.odd span{display:block;color:var(--soft);font-size:15px}
+.method{display:grid;grid-template-columns:minmax(0,1fr);gap:8px 48px;margin-top:18px}
+@media(min-width:900px){.method{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.method h3{margin-top:14px}.method ul{margin:6px 0 0;padding-left:1.2em}.method li{margin:5px 0}
+footer{font-size:14px;color:var(--bandsoft)}footer p+p{margin-top:6px}
+@media(max-width:600px){body{font-size:15.5px}table{font-size:13.5px}th,td{padding-inline:7px}
+  .scroll th:first-child,.scroll td:first-child{position:sticky;left:0;background:var(--bg);z-index:1}.tint .scroll th:first-child,.tint .scroll td:first-child{background:var(--tint)}
+  button{padding:0 12px}.trio{gap:10px}.alts li{grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 1.6em}}
 </style>
-<script src="vendor/d3.v7.min.js"></script>
-<script>
-// Minimal stand-in for the dashboard runtime: data() reads the JSON files in data/,
-// draw() keeps a registry of drawings and re-runs them on load, resize and colour-scheme change.
-window.dash = (() => {
-  const store = {}, fns = {}, hooks = [];
-  const read = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-  const api = {
-    colors: [],
-    data(id) { return store[id] || { status: 'loading', data: [] }; },
-    onData(fn) { hooks.push(fn); },
-    draw(name, fn) {
-      if (fn) { fns[name] = fn; return; }
-      const f = fns[name]; if (!f) return;
-      for (const el of document.querySelectorAll(`[data-draw="${name}"]`)) {
-        try { f(el); } catch (e) { console.error(name, e); }
-      }
-    },
-    redraw() {
-      api.colors = [read('--series-1'), read('--series-2')];
-      for (const h of hooks) { try { h(); } catch (e) { console.error(e); } }
-      for (const n of Object.keys(fns)) api.draw(n);
-    },
-  };
-  const NAMES = ['latest', 'breadth', 'signals', 'countries', 'validation', 'stats', 'meta'];
-  api.load = () => Promise.all(NAMES.map((n) =>
-    fetch(`data/${n}.json`, { cache: 'no-cache' })
-      .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then((j) => { store[n] = { status: 'ok', data: j.rows || [j] }; })
-      .catch(() => { store[n] = { status: 'error', data: [] }; })
-  )).then(api.redraw);
-  return api;
-})();
-</script>
 </head>
 <body>
-<div class="page">
-<style>
-.gb{display:grid;gap:var(--cds-gap-lg);font-variant-numeric:tabular-nums}
-.gb-title{font-family:var(--font-anthropic-serif);font-weight:400;font-size:clamp(30px,4.2vw,44px);line-height:1.08;margin:0}
-.gb-lede{font-size:17px;line-height:1.6;max-width:68ch;margin:var(--cds-gap-sm) 0 0}
-.gb-meta{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);max-width:80ch;margin:6px 0 0}
-.gb-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:var(--cds-gap-md)}
-.gb-card{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-lg);min-width:0}
-.gb-label{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
-.gb-big{font-family:var(--font-anthropic-serif);font-weight:400;font-size:clamp(28px,3.2vw,38px);line-height:1.1;margin:6px 0 4px;min-height:1.1em}
-.gb-sub{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
-.gb-h2{font-size:var(--cds-font-size-heading);font-weight:var(--cds-font-weight-medium);margin:0}
-.gb-head2{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--cds-gap-sm)}
-.gb-seg{display:flex;flex-wrap:wrap;gap:6px}
-.gb-btn{font:inherit;font-size:14px;min-height:40px;padding:0 14px;border:1px solid var(--color-border-line);border-radius:999px;background:transparent;color:var(--color-fg);cursor:pointer}
-.gb-btn[aria-pressed=true]{background:var(--color-fg);color:var(--color-bg);border-color:var(--color-fg)}
-.gb-btn:focus-visible{outline:2px solid var(--color-fg);outline-offset:2px}
-.gb-legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:var(--cds-gap-sm) 0;font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
-.gb-sw{display:inline-block;width:16px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
-.gb-sw-ref{height:0;border-top:2px dashed var(--cds-chart-reference)}
-.gb-sw-dot{width:10px;height:10px;border-radius:50%}
-.gb-sw-ring{width:10px;height:10px;border-radius:50%;border:2px solid;background:transparent!important}
-.gb-plot{position:relative;min-height:240px}
-.gb-plot svg{display:block}
-.gb-grid line{stroke:var(--cds-chart-grid)}.gb-grid path{display:none}
-.gb-axis path,.gb-axis line{stroke:var(--cds-chart-axis)}
-.gb-grid text,.gb-axis text{fill:var(--cds-text-secondary);font-size:12px}
-.gb-line{fill:none;stroke-width:2;stroke-linejoin:round}
-.gb-price{fill:none;stroke:var(--color-fg-muted);stroke-width:1.5}
-.gb-ref{stroke:var(--cds-chart-reference);stroke-dasharray:4 4}
-.gb-reflab{fill:var(--cds-text-secondary);font-size:12px;font-weight:600}
-.gb-sig{stroke:var(--color-panel);stroke-width:2}
-.gb-cross{stroke:var(--cds-chart-axis);stroke-dasharray:3 3}
-.gb-hdot{stroke:var(--color-panel);stroke-width:2}
-.gb-tip{position:absolute;z-index:2;pointer-events:none;background:var(--cds-surface-popover);border:1px solid var(--cds-border);box-shadow:var(--cds-shadow-popover);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.5;white-space:nowrap}
-.gb-tip b{font-weight:600}
-.gb-tdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
-.gb-note{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);margin:var(--cds-gap-sm) 0 0;max-width:90ch}
-.gb-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:var(--cds-gap-lg);align-items:start}
-.gb-scroll{overflow-x:auto}
-.gb-tall{max-height:520px;overflow-y:auto}
-.gb-table{width:100%;border-collapse:collapse;font-size:14px}
-.gb-table th{font-weight:var(--cds-font-weight-medium);color:var(--color-fg-muted);text-align:right;padding:8px 10px;border-bottom:1px solid var(--color-border-line);white-space:nowrap}
-.gb-table td{text-align:right;padding:7px 10px;border-bottom:1px solid var(--color-border-line);white-space:nowrap}
-.gb-table th:first-child,.gb-table td:first-child{text-align:left}
-.gb-table .gb-l{text-align:left}
-.gb-table .gb-wrap{white-space:normal;min-width:16em}
-.gb-chip{display:inline-flex;align-items:center;gap:6px}
-.gb-chip i{display:inline-block;width:8px;height:8px;border-radius:50%}
-.gb-holdouts{margin:var(--cds-gap-sm) 0;font-size:15px}
-.gb-notes{font-size:15px}
-.gb-notes summary{cursor:pointer;font-weight:var(--cds-font-weight-medium);min-height:32px}
-.gb-notes li{margin:6px 0;max-width:90ch}
-.gb-notes code{font-size:13px}
-.gb-slider{display:block;margin-top:6px;touch-action:none}
-.gb-mini{fill:var(--cds-chart-muted);opacity:.55}
-.gb-mini-sig line{stroke-width:2}
-.gb-brush .selection{fill:var(--series-1);fill-opacity:.14;stroke:var(--series-1);stroke-width:1.5;shape-rendering:crispEdges}
-.gb-brush .overlay{cursor:pointer}
-.gb-grip{fill:var(--color-panel);stroke:var(--series-1);stroke-width:1.5}
-.gb-range{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);margin:4px 0 0}
-</style>
+<header class="band sky">
+  <p class="mast"><b>全球广度规则</b><span id="stamp">正在读取数据</span></p>
+  <h1 id="title">每个交易日，看全球股市有多超卖</h1>
+  <p class="warn" id="warn" hidden></p>
+  <div class="hero">
+    <div class="figs">
+      <div class="big"><span class="num" id="net">—</span><span class="cap" id="net-cap">净读数</span></div>
+      <div id="live" hidden><span class="num" id="live-net">—</span><span class="cap" id="live-cap"></span></div>
+      <div><span class="num" id="gap">—</span><span class="cap" id="gap-cap"></span></div>
+    </div>
+    <div>
+      <div class="controls"><div class="seg" id="hist-range" role="group" aria-label="时间范围">
+        <button type="button" data-v="all" aria-pressed="true">2001 年至今</button><button type="button" data-v="5" aria-pressed="false">5 年</button><button type="button" data-v="1" aria-pressed="false">1 年</button></div><p class="keys"><span><i style="background:var(--dn)"></i>美银公布的买入信号</span></p></div>
+      <div class="plot" id="hist"></div>
+    </div>
+  </div>
+</header>
 
-<main class="gb">
-  <header id="summary">
-    <h1 class="gb-title">全球广度规则跟踪</h1>
-    <p class="gb-lede">截至 <b data-draw="asof" data-source="latest" data-field="as_of" data-row="0">—</b>，MSCI ACWI 的 <b data-draw="n" data-source="latest" data-field="n" data-row="0">—</b> 个国家指数中有 <b data-draw="nb" data-source="latest" data-field="n_below" data-row="0">—</b> 个同时低于 50 日和 200 日均线<span data-zone="none">，占比低于 <span data-draw="thr">—</span> 的买入阈值。</span><span data-zone="buy" hidden>，占比高于 <span data-draw="thr">—</span>，正处在买入信号区。</span><span data-zone="sell" hidden>；同时站上两条均线的比例高于 <span data-draw="thr">—</span>，正处在卖出信号区。</span></p>
-    <p class="gb-meta">复刻美银 Michael Hartnett 团队在 The Flow Show 中使用的 Global Breadth Rule：超过 <span data-draw="thr">—</span> 的国家指数同时跌破 50 日和 200 日均线，是逆向买入信号；同时站上两条均线，是卖出信号。</p>
-    <p class="gb-meta">数据截至 <span data-draw="built-asof">—</span>，页面由 GitHub Actions 每个交易日自动更新（最近一次数据更新于 <span data-draw="built">—</span>）。仅供研究，不构成投资建议。</p>
-  </header>
+<main>
+<section class="band" id="markets">
+  <h2 id="mk-title">44 个市场离翻转有多远</h2>
+  <p class="lead">横杠是一个市场两条均线之间的区域，圆点是它现在的位置。圆点落在横杠左边，说明收盘价同时低于 50 日和 200 日均线；落在右边，说明同时高于两条均线。</p>
+  <div class="what">
+    <div>
+      <div class="seg" id="mk-base" role="group" aria-label="从哪个价位算起"><button type="button" data-v="close" aria-pressed="true">最新收盘</button><button type="button" data-v="live" aria-pressed="false" disabled>盘中估算</button></div>
+      <label for="shock">再假设全球齐涨齐跌 <output id="shock-v" for="shock">0.0%</output></label>
+      <input type="range" id="shock" min="-10" max="10" step="0.1" value="0">
+    </div>
+    <p><span class="num" id="mk-net">—</span><span id="mk-say"></span></p>
+  </div>
+  <p class="keys"><span><i style="background:var(--dn)"></i>同时跌破</span><span><i style="background:var(--mid)"></i>在两线之间</span><span><i style="background:var(--up)"></i>同时站上</span><span id="mk-col"></span></p>
+  <div class="board" id="board"></div>
+  <details><summary>每个市场离两条均线的距离</summary><div class="scroll"><table id="mk-table"></table></div></details>
+</section>
 
-  <section class="gb-kpis" id="kpis">
-    <div class="gb-card" id="kpi-below" data-embeddable>
-      <div class="gb-label">同时跌破两条均线的市场占比</div>
-      <div class="gb-big dash-skeleton" data-draw="k-pb" data-source="latest" data-field="pct_below" data-row="0">—</div>
-      <div class="gb-sub">一周前（<span data-draw="k-wkd" data-source="latest" data-field="week_ago" data-row="0">—</span>）为 <span data-draw="k-wk" data-source="latest" data-field="pct_below_week_ago" data-row="0">—</span></div>
-    </div>
-    <div class="gb-card" id="kpi-gap" data-embeddable>
-      <div class="gb-label">读数回到 <span data-draw="thr">—</span> 以上还差</div>
-      <div class="gb-big"><span class="dash-skeleton" data-draw="k-gap" data-source="latest" data-field="gap_buy" data-row="0">—</span> 个市场</div>
-      <div class="gb-sub">需要至少 <span data-draw="k-need" data-source="latest" data-field="need_count" data-row="0">—</span> 个市场同时跌破两条均线</div>
-    </div>
-    <div class="gb-card" id="kpi-last" data-embeddable>
-      <div class="gb-label">复刻版最近一次买入信号</div>
-      <div class="gb-big dash-skeleton" data-draw="k-lb" data-source="latest" data-field="last_buy" data-row="0">—</div>
-      <div class="gb-sub">最近一次卖出信号：<span data-draw="k-ls" data-source="latest" data-field="last_sell" data-row="0">—</span></div>
-    </div>
-    <div class="gb-card" id="kpi-above" data-embeddable>
-      <div class="gb-label">同时站上两条均线的市场占比</div>
-      <div class="gb-big dash-skeleton" data-draw="k-pa" data-source="latest" data-field="pct_above" data-row="0">—</div>
-      <div class="gb-sub"><span data-draw="k-na" data-source="latest" data-field="n_above" data-row="0">—</span> 个市场；超过 <span data-draw="thr">—</span> 为卖出信号</div>
-    </div>
-  </section>
+<section class="band tint" id="nasdaq">
+  <h2>历次信号在纳指上的位置</h2>
+  <div class="controls" style="margin:18px 0 10px">
+    <div class="seg" id="nq-index" role="group" aria-label="指数"><button type="button" data-v="IXIC" aria-pressed="true">纳斯达克综合</button><button type="button" data-v="NDX" aria-pressed="false">纳斯达克100</button></div>
+    <div class="seg" id="nq-range" role="group" aria-label="时间范围"><button type="button" data-v="1" aria-pressed="false">1 年</button><button type="button" data-v="3" aria-pressed="false">3 年</button><button type="button" data-v="10" aria-pressed="false">10 年</button><button type="button" data-v="all" aria-pressed="true">1997 年至今</button></div>
+    <button type="button" id="nq-sell" aria-pressed="false">显示卖出侧</button>
+  </div>
+  <p class="keys"><span><i style="background:var(--dn)"></i>美银公布的买入信号</span><span><i style="border:2px solid var(--dn)"></i>按规则推算的买入信号</span><span id="nq-sellkey" hidden><i style="border:2px solid var(--up)"></i>按规则推算的卖出信号</span></p>
+  <div class="plot" id="nq"></div>
+  <div class="plot slider" id="nq-slider"></div>
+  <p class="note">对数坐标，不含股息。拖动下方滑块可以选任意时间段。</p>
+</section>
 
-  <section class="gb-card" id="breadth-chart" data-embeddable data-source="breadth signals">
-    <div class="gb-head2">
-      <h2 class="gb-h2">每天有多少市场同时跌破、同时站上两条均线</h2>
-      <div class="gb-seg" role="group" aria-label="时间范围">
-        <button type="button" class="gb-btn" data-range="6m" aria-pressed="false">6个月</button>
-        <button type="button" class="gb-btn" data-range="1y" aria-pressed="true">1年</button>
-        <button type="button" class="gb-btn" data-range="5y" aria-pressed="false">5年</button>
-        <button type="button" class="gb-btn" data-range="all" aria-pressed="false">1997年至今</button>
-      </div>
-    </div>
-    <div class="gb-legend">
-      <span><i class="gb-sw" data-series="0"></i>同时跌破两条均线</span>
-      <span><i class="gb-sw" data-series="1"></i>同时站上两条均线</span>
-      <span><i class="gb-sw gb-sw-ref"></i>阈值</span>
-      <span><i class="gb-sw gb-sw-dot" data-series="0"></i>买入信号</span>
-      <span><i class="gb-sw gb-sw-dot" data-series="1"></i>卖出信号</span>
-    </div>
-    <div class="gb-plot dash-skeleton" data-draw="breadth-plot"></div>
-    <p class="gb-note">MSCI 美元计价价格指数的日收盘价；只计入当时属于 MSCI ACWI 的国家（1997 年以来在 45 到 50 个之间）。</p>
-  </section>
+<section class="band" id="after">
+  <h2 id="af-title">信号之后涨了吗</h2>
+  <p class="lead" id="af-lead"></p>
+  <div class="controls" style="margin-top:18px">
+    <div class="seg" id="af-side" role="group" aria-label="信号方向"><button type="button" data-v="buy" aria-pressed="true">买入</button><button type="button" data-v="sell" aria-pressed="false">卖出（推算）</button></div>
+    <div class="seg" id="af-bench" role="group" aria-label="指数"><button type="button" data-v="ACWI" aria-pressed="true">全球股市</button><button type="button" data-v="IXIC" aria-pressed="false">纳斯达克综合</button><button type="button" data-v="NDX" aria-pressed="false">纳斯达克100</button></div>
+  </div>
+  <div class="strips" id="strips"></div>
+  <p class="note" id="af-note"></p>
+  <details open><summary id="af-sum">逐次信号</summary><div class="scroll"><table id="af-table"></table></div></details>
+</section>
 
-  <section class="gb-card" id="countries" data-embeddable data-source="countries">
-    <h2 class="gb-h2">还没有同时跌破两条均线的市场</h2>
-    <p class="gb-holdouts dash-skeleton" data-draw="holdouts" data-source="countries" data-field="country">—</p>
-    <div class="gb-scroll gb-tall">
-      <table class="gb-table" data-source="countries" data-row-key="country">
-        <thead><tr><th data-field="country">市场</th><th data-field="market">类别</th><th data-field="vs50">相对 50 日线</th><th data-field="vs200">相对 200 日线</th><th data-field="state">状态</th></tr></thead>
-        <tbody data-draw="countries-body"></tbody>
-      </table>
+<section class="band tint" id="match">
+  <h2 id="ck-title">和美银对得上吗</h2>
+  <p class="lead">美银没有公开算法。这里的设定是从它公布过的信号日、信号后收益和每周读数反推出来的，每次更新数据都会重新核对一遍。</p>
+  <div class="match">
+    <div>
+      <div class="trio" id="trio"></div>
+      <h3>换一种算法，当天能对上几个官方信号日</h3>
+      <ul class="alts" id="alts"></ul>
+      <p class="note">2026 年 12 月 24 日测得，满分 25。</p>
     </div>
-    <p class="gb-note">偏离幅度 = 指数收盘价 ÷ 均线 − 1。按状态排序，同一状态内按相对 200 日线从高到低。</p>
-  </section>
+    <div><h3 id="odd-title">没有对上的读数</h3><ul class="odd" id="odd"></ul></div>
+  </div>
+  <details><summary>美银公布过的全部读数</summary><div class="scroll"><table id="rd-table"></table></div></details>
+</section>
 
-  <section class="gb-card" id="nasdaq-chart" data-source="breadth signals">
-    <div class="gb-head2">
-      <h2 class="gb-h2">历次信号落在纳斯达克的什么位置</h2>
-      <div class="gb-seg" role="group" aria-label="指数">
-        <button type="button" class="gb-btn" data-nq="ixic" aria-pressed="true">纳斯达克综合</button>
-        <button type="button" class="gb-btn" data-nq="ndx" aria-pressed="false">纳斯达克100</button>
-      </div>
+<section class="band" id="method">
+  <h2>方法和局限</h2>
+  <div class="method">
+    <div>
+      <h3>算法</h3>
+      <ul>
+        <li>范围是固定的 44 个 MSCI 国家和地区指数。沙特、科威特、卡塔尔、阿联酋虽然已经在 ACWI 里，但不在美银的名单里；俄罗斯也不在。</li>
+        <li>净读数 =（同时站上两条均线的市场数 − 同时跌破的市场数）÷ 44。到 −88% 触发买入，到 +88% 触发卖出，相当于净 39 个市场。</li>
+        <li>价格用 MSCI 美元计价的价格指数。50 日和 200 日是简单移动平均，按工作日计算，包含当天。</li>
+        <li>信号后收益从信号日收盘算起，1 个月按 20 个工作日计。</li>
+      </ul>
+      <h3>重复信号怎么算</h3>
+      <ul>
+        <li>2026 年 12 月 15 日以前用美银自己公布的日期。之后按规则推算：读数要先连续 8 个工作日回到买入线以内，且距上次信号至少 15 个工作日。</li>
+        <li id="rule-line"></li>
+      </ul>
     </div>
-    <div class="gb-head2" style="margin-top:var(--cds-gap-sm)">
-      <div class="gb-legend" style="margin:0">
-        <span><i class="gb-sw gb-sw-dot" data-series="0"></i>买入信号</span>
-        <span><i class="gb-sw gb-sw-ring" data-ring="1"></i>卖出信号</span>
-        <span><i class="gb-sw" style="background:var(--color-fg-muted)"></i><span data-draw="nq-name">纳斯达克综合指数</span>（对数坐标）</span>
-      </div>
-      <div class="gb-seg" role="group" aria-label="时间范围">
-        <button type="button" class="gb-btn" data-nrange="1y" aria-pressed="false">1年</button>
-        <button type="button" class="gb-btn" data-nrange="3y" aria-pressed="false">3年</button>
-        <button type="button" class="gb-btn" data-nrange="10y" aria-pressed="false">10年</button>
-        <button type="button" class="gb-btn" data-nrange="all" aria-pressed="true">1997年至今</button>
-      </div>
+    <div>
+      <h3>数据和盘中估算</h3>
+      <ul>
+        <li>MSCI 只公布收盘点位，当晚先出大约一半市场，其余隔夜补齐。44 个市场全部到齐，这一天才算数。</li>
+        <li id="live-line"></li>
+        <li>纳斯达克收盘价来自 Yahoo Finance，缺的日子用 FRED 补。</li>
+      </ul>
+      <h3>局限</h3>
+      <ul>
+        <li>44 这个总数由公布的读数确定，但名单里的个别成员不能完全确定：去掉西班牙或瑞典，25 个信号日也能全部对上。</li>
+        <li>重复信号的两个参数是照着美银名单选的，对以后的信号未必同样准。</li>
+        <li>美银没有公布过卖出信号的名单，卖出侧全部是推算。</li>
+        <li>26 年只有 25 次买入信号，而且常在同一轮下跌里接连出现，样本很小。</li>
+      </ul>
     </div>
-    <div class="gb-plot dash-skeleton" data-draw="nasdaq-plot"></div>
-    <p class="gb-note">信号点画在信号日当天的收盘点位上；滑块里的蓝色短线是买入信号的位置。把鼠标移到点上（手机上点按）可以看到信号之后 1 个月、4 个月的涨跌和 4 个月内的最大跌幅。纳斯达克点位来自 Yahoo Finance，价格指数，不含股息。</p>
-  </section>
-
-  <section class="gb-card" id="stats" data-embeddable>
-      <h2 class="gb-h2">信号之后指数涨了吗</h2>
-      <div class="gb-scroll">
-        <table class="gb-table" data-source="stats" data-row-key="bench,group">
-          <thead><tr><th data-field="bench">指数</th><th data-field="group" class="gb-l">2001 年以来</th><th data-field="n">次数</th><th data-field="hit1m">1 个月后上涨的比例</th><th data-field="avg1m">1 个月平均</th><th data-field="hit4m">4 个月后上涨的比例</th><th data-field="avg4m">4 个月平均</th></tr></thead>
-          <tbody data-draw="stats-body"></tbody>
-        </table>
-      </div>
-      <p class="gb-note">“上涨”指信号日之后 1 个月或 4 个月，指数持平或更高；平均值包含失败的信号。“任意交易日”是不看信号时的基准。次数含尚未满 1 个月的最新信号，比例和平均只算已满期的信号。美银一行是 2026 年 12 月媒体对 Flow Show 的转述，不是复刻计算的结果。</p>
-  </section>
-
-  <section class="gb-card" id="signals" data-embeddable>
-    <div class="gb-head2">
-      <h2 class="gb-h2">复刻版的历次信号</h2>
-      <div class="gb-seg" role="group" aria-label="信号方向">
-        <button type="button" class="gb-btn" data-side="买入" aria-pressed="true">买入</button>
-        <button type="button" class="gb-btn" data-side="卖出" aria-pressed="false">卖出</button>
-      </div>
-    </div>
-    <div class="gb-scroll gb-tall">
-      <table class="gb-table" data-source="signals" data-row-key="date,side">
-        <thead><tr><th data-field="date">信号日</th><th data-field="side">方向</th><th data-field="reading">读数</th><th data-field="count">达标市场数</th><th data-field="ACWI_r1m">ACWI 1 个月后</th><th data-field="ACWI_r4m">ACWI 4 个月后</th><th><span data-draw="nq-short">纳指</span> 1 个月后</th><th><span data-draw="nq-short">纳指</span> 4 个月后</th><th><span data-draw="nq-short">纳指</span> 4 个月内最大跌幅</th></tr></thead>
-        <tbody data-draw="signals-body"></tbody>
-      </table>
-    </div>
-    <p class="gb-note">纳指列跟随上方纳斯达克图选择的指数。读数升破 <span data-draw="thr">—</span> 记一次信号；之后读数要先回落到 <span data-draw="reset">—</span> 以下，才会记下一次。</p>
-  </section>
-
-  <section class="gb-card" id="validation" data-embeddable>
-    <h2 class="gb-h2">和美银公布的读数对得上吗</h2>
-    <div class="gb-scroll">
-      <table class="gb-table" data-source="validation" data-row-key="date,side">
-        <thead><tr><th data-field="date">日期</th><th data-field="side">方向</th><th data-field="bofa" class="gb-l">美银公布（据媒体转述）</th><th data-field="bofa_value">美银读数</th><th data-field="replica_value">复刻读数</th><th data-field="replica_count">复刻市场数</th><th data-field="replica_signal">复刻信号日</th><th data-field="lag_days">复刻晚于美银（交易日）</th></tr></thead>
-        <tbody data-draw="validation-body"></tbody>
-      </table>
-    </div>
-    <p class="gb-note">负数表示复刻版在更早的日期已经发出信号，且直到美银那次信号时读数一直没有回落，所以没有单独再记一次。</p>
-  </section>
-
-  <details class="gb-notes" id="method">
-    <summary>方法、数据和局限</summary>
-    <ul>
-      <li>美银没有公开计算细节，下面这些设定是对照它公布的读数选出来的。</li>
-      <li>市场范围：MSCI ACWI 的全部国家指数，目前 23 个发达市场加 24 个新兴市场。历史按当时的成分国计算：卡塔尔、阿联酋 2014 年纳入，沙特 2019 年，科威特 2020 年；约旦 2008 年、摩洛哥 2013 年移出，阿根廷、巴基斯坦 2021 年底移出，俄罗斯 2022 年 3 月剔除。</li>
-      <li>MSCI 已不再提供俄罗斯指数，2022 年 3 月以前用 MSCI EM 东欧指数代替（俄罗斯约占其中六到七成）。</li>
-      <li>价格：MSCI 美元计价价格指数的日收盘。本币计价和美银公布的读数相差很大，美元计价基本吻合。</li>
-      <li>均线：50 日和 200 日简单移动平均，含当天收盘。“同时跌破”指收盘价同时低于两条均线。</li>
-      <li>信号后表现：MSCI ACWI 价格指数（美元）以及纳斯达克综合指数、纳斯达克100指数，按日历月计算，与美银引用的数字口径一致。纳斯达克收盘价来自 Yahoo Finance（失败时改用 FRED）。</li>
-      <li>局限：复刻读数和美银读数通常差 1 到 3 个市场，信号日期可能差几个交易日。卖出一侧只有一次可供核对的美银读数。</li>
-      <li>数据来自 MSCI 官网的每日收盘指数接口，通常在美股收盘后的第二天可得。GitHub Actions 每个交易日运行 <code>python gbr.py update</code>，下载最新数据、重新生成 <code>data/</code> 下的文件并发布本页。MSCI 原始点位只缓存在 Actions 里，不公开发布。</li>
-    </ul>
-  </details>
+  </div>
+</section>
 </main>
 
+<footer class="band sky">
+  <p>独立复刻，与美银无关。仅供研究，不构成投资建议。</p>
+  <p>依据：<a href="https://thedarksideoftheboom.substack.com/p/bofas-global-breadth-buy-signal-fires">2026 年 12 月 17 日 Flow Show 的转述（含历次信号表）</a>、<a href="https://www.bloomberg.com/news/articles/2026-01-30/bofa-s-hartnett-warns-overbought-global-stocks-face-sell-signal">Bloomberg</a>、<a href="https://www.investing.com/news/stock-market-news/bofas-hartnett-says-market-breadth-nearing-sell-signal-not-seen-since-january-4881289">Investing.com</a>、<a href="https://www.tickmill.com/blog/institutional-insights-bofa-flow-show-111226">Tickmill</a>，以及各期 Flow Show。</p>
+  <p><span id="built"></span><span id="links" hidden> 下载：<a href="data/daily.csv">每日读数 CSV</a>、<a href="https://github.com/chaodu211-cell/global-breadth-rule">代码</a>。</span></p>
+</footer>
+
+<script src="vendor/d3.v7.min.js"></script>
 <script>
 {
-  const THR = 0.88, RESET = 0.80;
-  const parse = d3.utcParse('%Y-%m-%d');
-  const fD = d3.utcFormat('%Y-%m-%d');
-  const p1 = d3.format('.1%');
-  const p0 = d3.format('.0%');
-  const p2 = d3.format('.2%');
-  const fYear = d3.utcFormat('%Y年'), fMon = d3.utcFormat('%-m月'), fDay = d3.utcFormat('%-m月%-d日');
-  const tfmt = (d) => (d3.utcYear(d) < d ? (d3.utcMonth(d) < d ? fDay : fMon) : fYear)(d);
-  const num = (v) => (v == null || v === '' || !isFinite(+v)) ? null : +v;
-  const sgn = (v, f) => {
-    const x = num(v);
-    if (x == null) return '—';
-    return (x > 0 ? '+' : x < 0 ? '−' : '') + (f || p1)(Math.abs(x));
+const $ = (s) => document.querySelector(s);
+const pct = (v, d = 1) => { if (v == null || !isFinite(v)) return '—'; const t = (Math.abs(v) * 100).toFixed(d); return (v < 0 && +t ? '−' : '') + t + '%'; };
+const sgn = (v, d = 1) => (v > 0 && +(v * 100).toFixed(d) ? '+' : '') + pct(v, d);
+const iso = d3.utcParse('%Y-%m-%d'), ymd = d3.utcFormat('%Y-%m-%d');
+const zh = (s) => { const d = typeof s === 'string' ? iso(s) : s; return (d.getUTCFullYear() === new Date().getFullYear() ? '' : d.getUTCFullYear() + ' 年 ') + (d.getUTCMonth() + 1) + ' 月 ' + d.getUTCDate() + ' 日'; };
+const clock = (s) => { const p = Object.fromEntries(new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'shortOffset' }).formatToParts(new Date(s)).map((q) => [q.type, q.value])); return `${p.month} 月 ${p.day} 日 ${p.hour}:${p.minute}（${p.timeZoneName}）`; };
+const T = 0.88, HZ = [20, 40, 60, 80], NAME = { ACWI: '全球股市', IXIC: '纳斯达克综合指数', NDX: '纳斯达克100指数' };
+const ui = { hist: 'all', base: 'close', shock: 0, index: 'IXIC', range: 'all', win: null, sell: false, side: 'buy', bench: 'ACWI' };
+let days = [], S = {}, live = null;
+
+// ---------- small builders: text always goes in as text
+const el = (tag, props = {}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k === 'style' ? n.setAttribute('style', v) : k in n ? n[k] = v : n.setAttribute(k, v);
+  n.append(...kids.filter((k) => k != null)); return n;
+};
+const table = (node, head, rows) => {
+  node.replaceChildren(el('thead', {}, el('tr', {}, ...head.map(([t, c]) => el('th', { className: c || '', scope: 'col' }, t)))),
+    el('tbody', {}, ...rows.map((r) => el('tr', {}, ...r.map((c, i) => el('td', { className: head[i][1] || '' }, c instanceof Node ? c : String(c ?? '—')))))));
+};
+const pick = (id, key, then) => {
+  for (const b of document.querySelectorAll(id + ' button')) b.addEventListener('click', () => {
+    ui[key] = b.dataset.v; press(id, ui[key]); then();
+  });
+};
+const press = (id, v) => { for (const b of document.querySelectorAll(id + ' button')) b.setAttribute('aria-pressed', String(b.dataset.v === v)); };
+const svg = (box, H, label) => {
+  const W = Math.max(280, box.clientWidth);
+  const s = d3.create('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img').attr('aria-label', label);
+  box.replaceChildren(s.node()); return [s, W];
+};
+const tipper = (box) => {
+  const t = el('div', { className: 'tip', hidden: true }); box.append(t);
+  return { hide() { t.hidden = true; }, show(x, y, lines) {
+    t.replaceChildren(...lines.map((l) => typeof l === 'string' ? el('span', {}, l) : el('span', {}, el('b', {}, l[0]), l[1] ? ' ' + l[1] : ''))); t.hidden = false;
+    const w = t.offsetWidth, W = box.clientWidth; t.style.left = Math.max(0, Math.min(W - w, x + (x + w + 18 > W ? -w - 14 : 14))) + 'px'; t.style.top = Math.max(0, y) + 'px'; } };
+};
+// crosshair by pointer or arrow keys; `at(i)` returns {x, y, lines} for the i-th day in view
+const crosshair = (box, s, W, H, m, rows, x, at) => {
+  const tip = tipper(box), line = s.append('line').attr('class', 'cross').attr('y1', m.t).attr('y2', H - m.b).attr('visibility', 'hidden');
+  let i = rows.length - 1;
+  const show = (k) => { i = Math.max(0, Math.min(rows.length - 1, k)); const p = at(i); line.attr('x1', p.x).attr('x2', p.x).attr('visibility', null); tip.show(p.x, m.t + 4, p.lines); };
+  const hide = () => { tip.hide(); line.attr('visibility', 'hidden'); };
+  s.attr('tabindex', 0).on('pointermove pointerdown', (e) => { const [px] = d3.pointer(e); show(d3.bisector((r) => r.d).center(rows, x.invert(Math.max(m.l, Math.min(W - m.r, px))))); })
+    .on('pointerleave blur', hide).on('keydown', (e) => { const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (k) { e.preventDefault(); show(i + k * (e.shiftKey ? 20 : 1)); } });
+};
+const signalOn = (r, side) => S.byDate.get(ymd(r.d))?.find((q) => q.side === side);
+
+// ---------- headline and key figures
+const headline = () => {
+  const L = S.latest, last = S.signals.filter((q) => q.side === (L.net > 0 ? 'sell' : 'buy') || q.official).at(-1);
+  if (L.net <= -T) return `${L.below} 个市场跌破两条均线，正处在买入区`;
+  if (L.net >= T) return `${L.above} 个市场站上两条均线，正处在卖出区`;
+  if (last && last.age <= HZ[3]) { const r = last.ACWI.since; return `${last.side === 'buy' ? '买入' : '卖出'}信号后 ${last.age} 个交易日，全球股市${r < 0 ? '跌' : '涨'}了 ${pct(Math.abs(r))}`; }
+  return L.net < 0 ? `离买入线还差 ${L.need - (L.below - L.above)} 个市场` : `离卖出线还差 ${L.need - (L.above - L.below)} 个市场`;
+};
+const figures = () => {
+  const L = S.latest, net = L.above - L.below, down = net <= 0, gap = L.need - Math.abs(net);
+  $('#title').textContent = headline();
+  $('#net').textContent = sgn(L.net);
+  $('#net-cap').textContent = `${zh(L.date)}收盘净读数，一周前是 ${sgn(L.week_ago.net)}。${L.below} 个市场同时跌破两条均线，${L.above} 个同时站上，${L.n - L.below - L.above} 个在中间`;
+  $('#gap').textContent = gap > 0 ? `${gap} 个市场` : '已到线';
+  $('#gap-cap').textContent = `离${down ? '买入' : '卖出'}线的距离。触发需要净 ${L.need} 个（88%），最新收盘是净 ${Math.abs(net)} 个`;
+  $('#stamp').textContent = `MSCI 收盘数据到 ${zh(L.date)}`;
+  $('#built').textContent = `数据生成于 ${clock(L.built)}，${L.auto ? '工作日每小时检查更新' : '这一份不会自动更新'}。`; $('#links').hidden = !L.auto;
+  const on = live && live.status === 'ok' && live.day > L.date, y = on && live.pending.at(-1), show = y && live.phase.closed < 10 ? y : live;
+  $('#live').hidden = !on; $('#mk-base [data-v=live]').disabled = !on;
+  if (on) {
+    const n = show.above - show.below, f = live.phase, left = f.open + f.waiting, done = show === y || left < 4;
+    $('#live-net').textContent = sgn(n / L.n);
+    $('#live-cap').textContent = `${zh(show.day)}${done ? '收盘' : '盘中'}估算，` + (done ? '误差通常在 2 个市场以内' : `${f.closed} 个市场已收盘，${left} 个还没收，结果还会变`)
+      + (L.need - Math.abs(n) <= 2 ? '。离触发线太近，要等 MSCI 收盘数据确认' : '') + `。更新于 ${clock(live.at)}`;
+  } else ui.base = 'close';
+  press('#mk-base', ui.base);
+  const late = d3.utcDay.range(d3.utcDay.offset(iso(L.date), 1), new Date()).filter((d) => d.getUTCDay() % 6).length, w = [];
+  if (late > 3) w.push(`数据停在 ${zh(L.date)}，已经 ${late} 个工作日没有更新。`);
+  if (L.silent.length) w.push(`${L.silent.join('、')}已停止公布，沿用最后一次的点位。`);
+  if (!S.check.ok) w.push('和美银公布数据的核对没有通过，读数可能有误。');
+  $('#warn').hidden = !w.length; $('#warn').textContent = w.join('');
+};
+
+// ---------- net reading since 2001
+const hist = () => {
+  const box = $('#hist'), H = Math.round(Math.max(250, Math.min(430, box.clientWidth * .52))), m = { t: 12, r: 6, b: 24, l: 58 };
+  const end = days.at(-1).d, from = ui.hist === 'all' ? iso('2001-01-01') : d3.utcYear.offset(end, -ui.hist), rows = days.filter((r) => r.d >= from);
+  const [s, W] = svg(box, H, `净读数走势，最新 ${sgn(S.latest.net)}`);
+  const x = d3.scaleUtc([rows[0].d, end], [m.l, W - m.r - 8]), y = d3.scaleLinear([-1, 1], [H - m.b, m.t]);
+  const area = d3.area((r) => x(r.d), y(0), (r) => y(r.net));
+  for (const [id, a, b, c] of [['hp', 1, 0, '--pos'], ['hn', 0, -1, '--neg']]) {
+    s.append('clipPath').attr('id', id).append('rect').attr('x', 0).attr('width', W).attr('y', y(a)).attr('height', y(b) - y(a));
+    s.append('path').attr('d', area(rows)).attr('fill', `var(${c})`).attr('clip-path', `url(#${id})`);
+  }
+  s.append('line').attr('class', 'base').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(0)).attr('y2', y(0));
+  for (const v of [T, -T]) s.append('line').attr('class', 'ref').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(v)).attr('y2', y(v));
+  const ticks = x.ticks(Math.max(3, Math.floor(W / 72))), fmt = ui.hist === '1' ? (d) => d.getUTCMonth() ? d.getUTCMonth() + 1 + ' 月' : d.getUTCFullYear() + ' 年' : (d) => d.getUTCFullYear();
+  s.append('g').selectAll('text').data(ticks).join('text').attr('x', (d) => Math.max(m.l + 16, Math.min(W - 22, x(d)))).attr('y', H - 5).attr('text-anchor', 'middle').text(fmt);
+  s.append('g').selectAll('circle').data(rows.filter((r) => signalOn(r, 'buy'))).join('circle').attr('class', 'buy').attr('r', 5.5).attr('cx', (r) => x(r.d)).attr('cy', (r) => y(r.net));
+  for (const [v, lines, c] of [[T, ['+88%', '卖出线'], 'strong'], [.4, ['站上的', '市场更多'], ''], [-.4, ['跌破的', '市场更多'], ''], [-T, ['−88%', '买入线'], 'strong']])
+    s.append('text').attr('class', c).attr('y', y(v) - 3).selectAll('tspan').data(lines).join('tspan').attr('x', 0).attr('dy', (_, i) => i ? 15 : 0).text((t) => t);
+  crosshair(box, s, W, H, m, rows, x, (i) => { const r = rows[i], q = signalOn(r, 'buy');
+    return { x: x(r.d), lines: [[sgn(r.net), '净读数'], `${r.below} 个跌破，${r.above} 个站上`, ymd(r.d) + (q ? q.official ? '，美银买入信号' : '，推算买入信号' : '')] }; });
+};
+
+// ---------- 44 markets and the what-if slider
+const R = .15, X = (v) => (Math.max(-R, Math.min(R, v)) + R) / (2 * R) * 100;
+const board = () => {
+  const up = S.latest.net > 0, key = up ? 'hi' : 'lo', rows = [...S.markets].sort((a, b) => up ? a.hi - b.hi : b.lo - a.lo), half = Math.ceil(rows.length / 2);
+  const head = () => el('li', { className: 'head' }, el('span'), el('span', { className: 't' }, ...[-.1, 0, .1].map((v) => el('span', { style: `left:${X(v)}%` }, v ? sgn(v, 0) : '现价'))), el('span', { className: 'v' }, '翻转点'));
+  const cell = (k) => el('li', {}, k.name, el('span', { className: 't' }, el('i', { className: 'z', style: `left:${X(k.lo)}%;width:${Math.max(1.5, X(k.hi) - X(k.lo))}%` }), k.dot = el('i', { className: 'd' })), el('span', { className: 'v' }, sgn(k[key])));
+  $('#board').replaceChildren(...[rows.slice(0, half), rows.slice(half)].map((part) => el('ol', {}, head(), ...part.map((k) => k.row = cell(k)))));
+  $('#mk-col').textContent = `翻转点：从最新收盘算起，再涨跌这么多，就会移出或计入“同时${up ? '站上' : '跌破'}”`;
+  // the smallest uniform move that takes the reading to (or out of) the trigger
+  const net = (r) => d3.sum(S.markets, (k) => (r > k.hi) - (r < k.lo)), side = up ? 1 : -1, inside = side * S.latest.net >= T, want = inside ? -side : side;
+  const c = S.markets.flatMap((k) => [k.lo, k.hi]).filter((v) => v * want > 0).sort((a, b) => Math.abs(a) - Math.abs(b)).find((v) => (side * net(v + want * 1e-7) >= S.latest.need) !== inside), by = pct(Math.ceil(Math.abs(c) * 1000 - 1e-6) / 1000);
+  $('#mk-title').textContent = c == null || Math.abs(c) > .2 ? '44 个市场离翻转有多远' : inside ? `全球再齐${want > 0 ? '涨' : '跌'} ${by}，读数就会离开${up ? '卖出' : '买入'}区` : `全球再齐${want > 0 ? '涨' : '跌'} ${by}，读数会${up ? '到卖出线' : '回到买入线'}`;
+  table($('#mk-table'), [['市场', 'l'], ['地区', 'l'], ['离 50 日线'], ['离 200 日线'], ['状态', 'l'], ['已持续']], rows.map((k) => [k.name, k.region, sgn(k.vs50), sgn(k.vs200), ['同时跌破', '在两线之间', '同时站上'][k.state + 1], `${k.days} 个工作日`]));
+  move();
+};
+const move = () => {
+  const now = new Map(live?.markets?.map((k) => [k.en, k])); let dn = 0, upN = 0;
+  for (const k of S.markets) {
+    const l = ui.base === 'live' && now.get(k.en), r = (1 + (l ? l.chg : 0)) * (1 + ui.shock) - 1;
+    const st = l && !ui.shock ? l.state : !l && !ui.shock ? k.state : (r > k.hi) - (r < k.lo);
+    dn += st < 0; upN += st > 0; k.dot.style.left = X(r) + '%'; k.dot.className = 'd ' + ['dn', '', 'up'][st + 1]; k.row.classList.toggle('on', S.latest.net > 0 ? st > 0 : st < 0);
+  }
+  const n = upN - dn, gap = S.latest.need - Math.abs(n);
+  $('#shock-v').textContent = sgn(ui.shock); $('#mk-net').textContent = sgn(n / S.latest.n);
+  $('#mk-say').textContent = `${dn} 个跌破，${upN} 个站上。` + (gap <= 0 ? `达到${n < 0 ? '买入' : '卖出'}线` : `离${n <= 0 ? '买入' : '卖出'}线差 ${gap} 个`);
+};
+
+// ---------- signals on the Nasdaq
+const nasdaq = () => {
+  const k = ui.index, all = days.filter((r) => r[k]), end = all.at(-1).d, first = all[0].d;
+  const dom = ui.win || [ui.range === 'all' ? first : d3.utcYear.offset(end, -ui.range), end];
+  const box = $('#nq'), H = Math.round(Math.max(280, Math.min(460, box.clientWidth * .42))), m = { t: 14, r: 10, b: 26, l: 54 };
+  const draw = (dom) => {
+    const rows = all.filter((r) => r.d >= dom[0] && r.d <= dom[1]); if (rows.length < 2) return;
+    const [s, W] = svg(box, H, `${NAME[k]}与历次信号`), x = d3.scaleUtc(dom, [m.l, W - m.r]), [a, b] = d3.extent(rows, (r) => r[k]), y = d3.scaleLog([a * .94, b * 1.06], [H - m.b, m.t]);
+    const ty = b / a > 4 ? y.ticks().filter((v) => /^[125]/.test(v)) : d3.ticks(...y.domain(), 6);
+    s.append('g').selectAll('g').data(ty).join('g').call((g) => { g.append('line').attr('class', 'grid').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y).attr('y2', y); g.append('text').attr('x', m.l - 8).attr('y', (v) => y(v) + 4).attr('text-anchor', 'end').text(d3.format(',')); });
+    const span = (dom[1] - dom[0]) / 864e5, f = span > 1100 ? (d) => d.getUTCFullYear() : (d) => d.getUTCMonth() ? `${d.getUTCMonth() + 1} 月` + (span < 90 ? `${d.getUTCDate()} 日` : '') : d.getUTCFullYear() + ' 年';
+    s.append('g').selectAll('text').data(x.ticks(Math.max(3, Math.floor(W / 120)))).join('text').attr('x', (d) => Math.min(W - 20, x(d))).attr('y', H - 6).attr('text-anchor', 'middle').text(f);
+    s.append('path').attr('d', d3.line((r) => x(r.d), (r) => y(r[k]))(rows)).attr('fill', 'none').attr('stroke', 'var(--ink)').attr('stroke-width', span > 4000 ? 1.4 : 2).attr('stroke-linejoin', 'round');
+    const marks = rows.flatMap((r) => (S.byDate.get(ymd(r.d)) || []).filter((q) => q.side === 'buy' || ui.sell).map((q) => ({ r, q })));
+    s.append('g').selectAll('circle').data(marks).join('circle').attr('class', ({ q }) => q.side === 'sell' ? 'sell' : q.official ? 'buy' : 'buy est').attr('r', 6).attr('cx', ({ r }) => x(r.d)).attr('cy', ({ r }) => y(r[k]));
+    const near = d3.bisector((q) => q.r.d).center;
+    crosshair(box, s, W, H, m, rows, x, (i) => {
+      const hit = marks.length ? marks[near(marks, rows[i].d)] : null, on = hit && Math.abs(x(hit.r.d) - x(rows[i].d)) < 9, r = on ? hit.r : rows[i], q = on && hit.q[k];
+      return { x: x(r.d), lines: [[d3.format(',.0f')(r[k]), ymd(r.d)], ...(on ? [[(hit.q.official ? '美银' : '推算') + (hit.q.side === 'buy' ? '买入信号' : '卖出信号')], ...HZ.map((h, j) => q.r[j] == null ? null : [sgn(q.r[j]), `${h / 20} 个月后`]).filter(Boolean), [q.r[3] == null ? sgn(q.since) : sgn(q.worst), q.r[3] == null ? '到最新收盘' : '4 个月内最深']] : [])] };
+    });
   };
-  const unskel = (el, st) => { if (st !== 'loading') el.classList.remove('dash-skeleton'); };
-  const failText = (st, what) => st === 'error' ? what + '没有读出来。' : '—';
-  const BUY = '买入', SELL = '卖出';
-
-  const NQ = { ixic: { name: '纳斯达克综合指数', short: '纳综指', key: 'IXIC' }, ndx: { name: '纳斯达克100指数', short: '纳指100', key: 'NDX' } };
-  let nq = 'ixic';
-  dash.draw('nq-name', (el) => { el.textContent = NQ[nq].name; });
-  dash.draw('nq-short', (el) => { el.textContent = NQ[nq].short; });
-  dash.draw('built', (el) => { const M = dash.data('meta'); el.textContent = M.status === 'ok' ? M.data[0].built : '—'; });
-  dash.draw('built-asof', (el) => { const M = dash.data('meta'); el.textContent = M.status === 'ok' ? M.data[0].as_of : '—'; });
-
-  // ---------- page-level state: which sentence shows, legend colours
-  dash.onData(() => {
-    const L = dash.data('latest');
-    const z = L.status === 'ok' && L.data[0] ? L.data[0].zone : 'none';
-    for (const el of document.querySelectorAll('.gb [data-zone]')) el.hidden = el.dataset.zone !== z;
-    for (const el of document.querySelectorAll('.gb [data-series]')) el.style.background = dash.colors[+el.dataset.series];
-    for (const el of document.querySelectorAll('.gb [data-ring]')) el.style.borderColor = dash.colors[+el.dataset.ring];
+  draw(dom);
+  const sb = $('#nq-slider'), h = 64, [s2, W] = svg(sb, h, '时间范围滑块'), x2 = d3.scaleUtc([first, end], [m.l, W - m.r]), y2 = d3.scaleLog(d3.extent(all, (r) => r[k]), [h - 20, 6]);
+  s2.append('path').attr('d', d3.line((r) => x2(r.d), (r) => y2(r[k]))(all.filter((_, i) => i % 5 === 0 || i === all.length - 1))).attr('fill', 'none').attr('stroke', 'var(--axis)').attr('stroke-width', 1.5);
+  s2.append('g').selectAll('line').data(S.signals.filter((q) => q.side === 'buy')).join('line').attr('x1', (q) => x2(iso(q.date))).attr('x2', (q) => x2(iso(q.date))).attr('y1', h - 26).attr('y2', h - 18).attr('stroke', 'var(--dn)').attr('stroke-width', 2);
+  s2.append('g').selectAll('text').data(x2.ticks(Math.max(3, Math.floor(W / 140)))).join('text').attr('x', (d) => x2(d)).attr('y', h - 3).attr('text-anchor', 'middle').text((d) => d.getUTCFullYear());
+  const brush = d3.brushX().extent([[m.l, 2], [W - m.r, h - 16]]).handleSize(20).on('brush end', (e) => {
+    if (!e.sourceEvent) return;
+    if (!e.selection) { if (e.type === 'end') { ui.win = null; nasdaq(); } return; }
+    let [a, b] = e.selection.map(x2.invert); if (b - a < 30 * 864e5) return;
+    ui.win = [a, b]; press('#nq-range', ''); draw(ui.win);
   });
+  s2.append('g').attr('class', 'brush').call(brush).call(brush.move, dom.map(x2));
+};
 
-  // ---------- single values from the latest reading
-  const one = (name, field, fmt) => dash.draw(name, (el) => {
-    const L = dash.data('latest');
-    unskel(el, L.status);
-    const r = L.status === 'ok' ? L.data[0] : null;
-    const v = r ? r[field] : null;
-    el.textContent = (v == null || v === '') ? '—' : (fmt ? fmt(v) : String(v));
+// ---------- what happened after each signal
+const after = () => {
+  const { side, bench } = ui, sig = S.signals.filter((q) => q.side === side && (side === 'sell' || q.official) && q.date >= '2001'), st = HZ.map((h) => S.stats.find((r) => r.bench === bench && r.side === side && r.h === h));
+  const pts = HZ.map((_, i) => sig.map((q) => ({ d: q.date, v: q[bench].r[i] })).filter((p) => p.v != null)), dom = d3.extent(pts.flat(), (p) => p.v), pad = (dom[1] - dom[0]) * .04;
+  const box = $('#strips'); box.replaceChildren();
+  HZ.forEach((h, i) => {
+    const plot = el('div', { className: 'plot' }), c = st[i];
+    box.append(el('div', {}, el('h3', {}, `${i + 1} 个月后`), plot, el('p', {}, el('b', {}, `${c.up}/${c.n} 次上涨`), `，平时 ${pct(c.any_up, 0)}`)));
+    const H = 176, [s, W] = svg(plot, H, `${i + 1} 个月后收益分布`), x = d3.scaleLinear([dom[0] - pad, dom[1] + pad], [20, W - 20]), mid = 98;
+    s.append('line').attr('class', 'base').attr('x1', 0).attr('x2', W).attr('y1', H - 24).attr('y2', H - 24);
+    s.append('line').attr('class', 'grid').attr('x1', x(0)).attr('x2', x(0)).attr('y1', 40).attr('y2', H - 24);
+    s.append('g').selectAll('text').data(x.ticks(4)).join('text').attr('x', (v) => x(v)).attr('y', H - 7).attr('text-anchor', 'middle').text((v) => sgn(v, 0));
+    let put, r = 5.5;
+    do {
+      r -= .5; put = [];
+      for (const p of [...pts[i]].sort((a, b) => a.v - b.v)) {
+        const px = x(p.v); let k = 0, off = 0;
+        while (put.some((q) => Math.hypot(q.px - px, q.off - off) < 2 * r + 1)) { k++; off = Math.ceil(k / 2) * (k % 2 ? -1 : 1) * 3; }
+        put.push({ ...p, px, off });
+      }
+    } while (r > 3 && d3.max(put, (p) => Math.abs(p.off)) > 48);
+    s.append('line').attr('class', 'ref').attr('x1', x(c.any_avg)).attr('x2', x(c.any_avg)).attr('y1', 40).attr('y2', H - 24);
+    s.append('line').attr('x1', x(c.avg)).attr('x2', x(c.avg)).attr('y1', 22).attr('y2', H - 24).attr('stroke', 'var(--ink)').attr('stroke-width', 2.5);
+    const right = x(Math.min(c.avg, c.any_avg)) < 126, lab = (y, t, cls) => s.append('text').attr('class', cls).attr('x', right ? x(Math.max(c.avg, c.any_avg)) + 6 : x(Math.min(c.avg, c.any_avg)) - 6).attr('text-anchor', right ? 'start' : 'end').attr('y', y).text(t);
+    const tip = tipper(plot);
+    s.append('g').selectAll('circle').data(put).join('circle').attr('class', side === 'buy' ? 'buy' : 'sell').attr('r', r).attr('cx', (p) => p.px).attr('cy', (p) => mid + p.off);
+    lab(18, `信号后平均 ${sgn(c.avg)}`, 'strong'); lab(36, `任意一天 ${sgn(c.any_avg)}`, '');
+    s.on('pointermove pointerdown', (e) => { const [a, b] = d3.pointer(e), q = d3.least(put, (p) => Math.hypot(p.px - a, mid + p.off - b)); q && Math.hypot(q.px - a, mid + q.off - b) < 24 ? tip.show(q.px, mid + q.off - 62, [[sgn(q.v)], q.d]) : tip.hide(); }).on('pointerleave', tip.hide);
   });
-  one('asof', 'as_of');
-  one('n', 'n');
-  one('nb', 'n_below');
-  one('k-pb', 'pct_below', (v) => p1(+v));
-  one('k-wkd', 'week_ago');
-  one('k-wk', 'pct_below_week_ago', (v) => p1(+v));
-  one('k-gap', 'gap_buy');
-  one('k-need', 'need_count');
-  one('k-lb', 'last_buy');
-  one('k-ls', 'last_sell');
-  one('k-pa', 'pct_above', (v) => p1(+v));
-  one('k-na', 'n_above');
-  dash.draw('thr', (el) => { el.textContent = p0(THR); });
-  dash.draw('reset', (el) => { el.textContent = p0(RESET); });
+  const lead = st.map((c) => c.avg - c.any_avg), wins = lead.filter((v) => v > 0).length, ups = st.filter((c) => c.up / c.n > c.any_up).length, luck = st.map((c, i) => `${i + 1} 个月 ${pct(c.luck_avg, 0)}`).join('，'), bad = d3.least(pts[3], (p) => p.v), who = NAME[bench];
+  $('#af-title').textContent = side === 'buy' ? (wins === 4 ? '信号之后，平均涨得比平时多' : '信号之后，平均不比平时强多少') : (wins >= 3 ? '卖出信号之后，平均反而涨得更多' : wins < 2 ? '卖出信号之后，平均涨得比平时少' : '卖出信号之后，和平时差不多');
+  $('#af-lead').textContent = side === 'buy' ? `每个圆点是一次美银买入信号之后${who}的涨跌。上涨的比例${ups === 4 ? '也比平时高' : '和平时接近'}，但有过大亏：${zh(bad.d)}那次，4 个月后跌了 ${pct(Math.abs(bad.v), 0)}。` : `美银没有公布卖出名单。这里用同一规则推算出 ${sig.length} 次，看${who}随后的涨跌。`;
+  $('#af-note').textContent = side === 'buy' ? `会不会是碰巧？把这些信号整体平移到历史上每一个起点，平均涨幅能达到同样高的比例是：${luck}。比例越低，越不像巧合。` : '“任意一天”是 2001 年以来每个工作日的平均，用来和信号后的表现对照。';
+  const list = S.signals.filter((q) => q.side === side).reverse();
+  $('#af-sum').textContent = `逐次信号（${list.length} 次）`;
+  table($('#af-table'), [['信号日', 'l'], ['净读数'], ['1 个月'], ['2 个月'], ['3 个月'], ['4 个月'], ['4 个月内最深'], ['来源', 'l']], list.map((q) => [q.date, sgn(q.net), ...q[bench].r.map((v, i) => v == null && i === q[bench].r.findIndex((z) => z == null) ? `至今 ${sgn(q[bench].since)}` : v == null ? '' : sgn(v)), sgn(q[bench].worst), q.official ? '美银公布' : '规则推算']));
+};
 
-  // ---------- shared data helpers
-  let bKey = null, bRows = [];
-  const breadthRows = () => {
-    const B = dash.data('breadth');
-    if (B.status !== 'ok') return [];
-    if (bKey !== B.data) {
-      bKey = B.data;
-      bRows = B.data.map((r) => ({ d: parse(r.date), b: +r.pct_below, a: +r.pct_above, nb: +r.n_below, na: +r.n_above, n: +r.n, ixic: num(r.ixic), ndx: num(r.ndx) }))
-        .filter((r) => r.d && isFinite(r.b));
-    }
-    return bRows;
-  };
-  const sigRows = () => {
-    const S = dash.data('signals');
-    if (S.status !== 'ok') return [];
-    return S.data.map((s) => {
-      const o = { d: parse(s.date), side: s.side, v: +s.reading, c: +s.count, n: +s.n };
-      for (const k of ['ACWI', 'IXIC', 'NDX']) o[k] = { r1: num(s[k + '_r1m']), r4: num(s[k + '_r4m']), dd: num(s[k + '_dd4m']) };
-      return o;
-    }).filter((s) => s.d);
-  };
+// ---------- match with BofA, and sentences that carry figures
+const match = () => {
+  const c = S.check, a = live?.accuracy || S.accuracy;
+  $('#ck-title').textContent = c.signals === c.signals_of ? `${c.signals_of} 个官方信号日，全部在同一天到线` : `${c.signals_of} 个官方信号日，对上 ${c.signals} 个`;
+  $('#trio').replaceChildren(...[[`${c.signals}/${c.signals_of}`, '官方信号日当天到线'], [`${c.readings}/${c.readings_of}`, '公布过的读数完全一致'], [`${c.returns_mae}`, `个百分点，信号后收益与美银表格的平均差（${c.returns_n} 个数）`]].map(([n, t]) => el('div', {}, el('span', { className: 'num' }, n), el('span', {}, t))));
+  $('#alts').replaceChildren(...S.alternatives.map((r) => el('li', {}, el('span', {}, r.name), el('i', { style: `width:${r.hits / 25 * 100}%` }), el('b', {}, String(r.hits)))));
+  const diff = (r) => Math.abs(r.bofa_net - r.ours_net), theirs = (r) => sgn(r.bofa / 100, Number.isInteger(r.bofa) && r.bofa !== -50 ? 0 : 1), odd = S.readings.filter(diff).reverse();
+  $('#odd-title').textContent = odd.length ? `没有对上的 ${odd.length} 个读数` : '读数全部一致';
+  $('#odd').replaceChildren(...odd.map((r) => el('li', {}, el('b', {}, `${zh(r.date)}：美银 ${theirs(r)}，复刻 ${sgn(r.ours)}`), el('span', {}, `差 ${diff(r)} 个市场。${r.note || '原因不明'}。`))));
+  table($('#rd-table'), [['发布日', 'l'], ['用的收盘', 'l'], ['美银'], ['复刻'], ['相差'], ['来源', 'l']], [...S.readings].reverse().map((r) => [r.date, r.close, theirs(r), sgn(r.ours), diff(r) ? `${diff(r)} 个市场` : '一致', r.source]));
+  $('#rule-line').textContent = `2001 年以来读数到线 ${c.crossings} 次，美银只记了 ${c.signals_of} 次。上面的规则能找出其中 ${c.rule_found} 次，没有多报；漏掉的 2002-10-07 和 2022-10-07，都是上一次信号后两周左右的重复。`;
+  $('#live-line').textContent = '盘中估算用各国主要指数或权重股的涨跌，加上汇率，从最近一次 MSCI 收盘往前推。' + (a ? `用 ${a.from.slice(0, 4)} 年的 ${a.days} 个交易日回测，收盘时的估算有 ${pct(a.within1, 0)} 的日子相差不超过 1 个市场，${pct(a.within2, 0)} 不超过 2 个，最多差 ${a.max} 个。` : '');
+};
 
-  // ---------- tooltip helpers (used inside drawings only)
-  const makeTip = (el) => { const t = document.createElement('div'); t.className = 'gb-tip'; t.hidden = true; el.appendChild(t); return t; };
-  const fillTip = (tip, title, lines) => {
-    tip.replaceChildren();
-    const h = document.createElement('div'); const hb = document.createElement('b'); hb.textContent = title; h.appendChild(hb); tip.appendChild(h);
-    for (const [label, value, color] of lines) {
-      const row = document.createElement('div');
-      if (color) { const dot = document.createElement('i'); dot.className = 'gb-tdot'; dot.style.background = color; row.appendChild(dot); }
-      row.appendChild(document.createTextNode(label + ' '));
-      const b = document.createElement('b'); b.textContent = value; row.appendChild(b);
-      tip.appendChild(row);
-    }
-  };
-  const placeTip = (el, tip, px, py) => {
-    tip.hidden = false;
-    const w = tip.offsetWidth, h = tip.offsetHeight, W = el.clientWidth;
-    let left = px + 14;
-    if (left + w > W) left = px - w - 14;
-    if (left < 0) left = Math.max(0, W - w);
-    let top = py - h - 12;
-    if (top < 0) top = py + 14;
-    tip.style.left = left + 'px';
-    tip.style.top = top + 'px';
-  };
-
-  // ---------- main chart: share below / above both averages
-  let range = '1y';
-  const rangeBtns = document.querySelectorAll('#breadth-chart [data-range]');
-  for (const b of rangeBtns) b.addEventListener('click', () => {
-    range = b.dataset.range;
-    for (const x of rangeBtns) x.setAttribute('aria-pressed', String(x === b));
-    dash.draw('breadth-plot');
-  });
-
-  dash.draw('breadth-plot', (el) => {
-    const B = dash.data('breadth');
-    unskel(el, B.status);
-    if (B.status !== 'ok') { el.replaceChildren(); el.textContent = failText(B.status, '每日读数'); return; }
-    const all = breadthRows();
-    if (!all.length) { el.replaceChildren(); el.textContent = '—'; return; }
-    const last = all[all.length - 1].d;
-    const months = { '6m': 6, '1y': 12, '5y': 60 }[range];
-    const start = months ? d3.utcMonth.offset(last, -months) : all[0].d;
-    const data = all.filter((r) => r.d >= start);
-    const sig = sigRows().filter((s) => s.d >= start);
-    const W = Math.max(280, el.clientWidth || 640);
-    const H = Math.round(Math.max(240, Math.min(420, W * 0.46)));
-    const m = { t: 14, r: 14, b: 26, l: 42 };
-    el.replaceChildren();
-    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
-      .attr('aria-label', '每日同时跌破和同时站上 50 日与 200 日均线的国家指数占比，虚线为阈值，圆点为信号');
-    const x = d3.scaleUtc().domain([start, last]).range([m.l, W - m.r]);
-    const y = d3.scaleLinear().domain([0, 1]).range([H - m.b, m.t]);
-    svg.append('g').attr('class', 'gb-grid').attr('transform', `translate(${m.l},0)`)
-      .call(d3.axisLeft(y).tickValues([0, 0.25, 0.5, 0.75, 1]).tickSize(-(W - m.l - m.r)).tickFormat(p0));
-    svg.append('g').attr('class', 'gb-axis').attr('transform', `translate(0,${H - m.b})`)
-      .call(d3.axisBottom(x).ticks(Math.max(2, Math.floor((W - m.l - m.r) / 70))).tickFormat(tfmt).tickSizeOuter(0));
-    svg.append('line').attr('class', 'gb-ref').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(THR)).attr('y2', y(THR));
-    svg.append('text').attr('class', 'gb-reflab').attr('x', m.l - 9).attr('y', y(THR)).attr('dy', '0.32em').attr('text-anchor', 'end').text(p0(THR));
-    const path = (k) => d3.line().x((r) => x(r.d)).y((r) => y(r[k]));
-    svg.append('path').datum(data).attr('class', 'gb-line').style('stroke', dash.colors[1]).attr('d', path('a'));
-    svg.append('path').datum(data).attr('class', 'gb-line').style('stroke', dash.colors[0]).attr('d', path('b'));
-    svg.append('g').selectAll('circle').data(sig).join('circle').attr('class', 'gb-sig')
-      .attr('cx', (s) => x(s.d)).attr('cy', (s) => y(s.v)).attr('r', 5)
-      .style('fill', (s) => s.side === BUY ? dash.colors[0] : dash.colors[1]);
-
-    const hover = svg.append('g').style('display', 'none');
-    const vline = hover.append('line').attr('class', 'gb-cross').attr('y1', m.t).attr('y2', H - m.b);
-    const dotB = hover.append('circle').attr('class', 'gb-hdot').attr('r', 4).style('fill', dash.colors[0]);
-    const dotA = hover.append('circle').attr('class', 'gb-hdot').attr('r', 4).style('fill', dash.colors[1]);
-    const tip = makeTip(el);
-    const bis = d3.bisector((r) => r.d).center;
-    const sigOn = new Map(sig.map((s) => [fD(s.d) + s.side, s]));
-    const show = (ev) => {
-      const [px] = d3.pointer(ev, svg.node());
-      const r = data[bis(data, x.invert(px))];
-      if (!r) return;
-      hover.style('display', null);
-      vline.attr('x1', x(r.d)).attr('x2', x(r.d));
-      dotB.attr('cx', x(r.d)).attr('cy', y(r.b));
-      dotA.attr('cx', x(r.d)).attr('cy', y(r.a));
-      const lines = [
-        ['同时跌破两条均线', `${p1(r.b)}（${r.nb}/${r.n}）`, dash.colors[0]],
-        ['同时站上两条均线', `${p1(r.a)}（${r.na}/${r.n}）`, dash.colors[1]],
-      ];
-      for (const side of [BUY, SELL]) if (sigOn.has(fD(r.d) + side)) lines.push([side + '信号', '当天触发']);
-      fillTip(tip, fD(r.d), lines);
-      placeTip(el, tip, x(r.d), Math.min(y(r.b), y(r.a)));
-    };
-    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b)
-      .attr('fill', 'transparent').style('touch-action', 'pan-y')
-      .on('pointermove', show).on('pointerdown', show)
-      .on('pointerleave', () => { hover.style('display', 'none'); tip.hidden = true; });
-  });
-
-  // ---------- countries
-  const ORDER = { '站上两线': 0, '一上一下': 1, '跌破两线': 2 };
-  const stateColor = (s) => s === '跌破两线' ? dash.colors[0] : s === '站上两线' ? dash.colors[1] : 'var(--cds-chart-muted)';
-  dash.draw('holdouts', (el) => {
-    const C = dash.data('countries');
-    unskel(el, C.status);
-    if (C.status !== 'ok') { el.textContent = failText(C.status, '各市场数据'); return; }
-    const h = C.data.filter((r) => r.state !== '跌破两线').sort((a, b) => +b.vs200 - +a.vs200).map((r) => r.country);
-    el.textContent = h.length ? h.join('、') : '没有，全部市场都已同时跌破两条均线';
-  });
-  const cell = (tr, text, cls) => { const c = document.createElement('td'); c.textContent = text; if (cls) c.className = cls; tr.appendChild(c); return c; };
-  const failRow = (tb, cols, text) => { const tr = document.createElement('tr'); cell(tr, text, 'gb-l').colSpan = cols; tb.appendChild(tr); };
-  dash.draw('countries-body', (tb) => {
-    const C = dash.data('countries');
-    tb.replaceChildren();
-    if (C.status !== 'ok') { failRow(tb, 5, failText(C.status, '各市场数据')); return; }
-    const rows = C.data.slice().sort((a, b) => ((ORDER[a.state] ?? 3) - (ORDER[b.state] ?? 3)) || (+b.vs200 - +a.vs200));
-    for (const r of rows) {
-      const tr = document.createElement('tr');
-      cell(tr, r.country);
-      cell(tr, r.market);
-      cell(tr, sgn(r.vs50, p2));
-      cell(tr, sgn(r.vs200, p2));
-      const c = cell(tr, '');
-      const chip = document.createElement('span'); chip.className = 'gb-chip';
-      const dot = document.createElement('i'); dot.style.background = stateColor(r.state);
-      chip.append(dot, document.createTextNode(r.state));
-      c.appendChild(chip);
-      tb.appendChild(tr);
-    }
-  });
-
-  // ---------- Nasdaq with signals, plus a time slider (brush over the full history)
-  let nrange = 'all';
-  let nSel = null;               // [Date, Date] chosen with the slider; null = use the preset
-  const nqBtns = document.querySelectorAll('#nasdaq-chart [data-nq]');
-  for (const b of nqBtns) b.addEventListener('click', () => {
-    nq = b.dataset.nq;
-    for (const x of nqBtns) x.setAttribute('aria-pressed', String(x === b));
-    for (const n of ['nasdaq-plot', 'nq-name', 'nq-short', 'signals-body']) dash.draw(n);
-  });
-  const nrBtns = document.querySelectorAll('#nasdaq-chart [data-nrange]');
-  const pressRange = (v) => { for (const x of nrBtns) x.setAttribute('aria-pressed', String(x.dataset.nrange === v)); };
-  for (const b of nrBtns) b.addEventListener('click', () => {
-    nrange = b.dataset.nrange;
-    nSel = null;
-    pressRange(nrange);
-    dash.draw('nasdaq-plot');
-  });
-  const DAY = 864e5, MIN_SPAN = 30 * DAY;
-  dash.draw('nasdaq-plot', (el) => {
-    const B = dash.data('breadth');
-    unskel(el, B.status);
-    if (B.status !== 'ok') { el.replaceChildren(); el.textContent = failText(B.status, '纳斯达克点位'); return; }
-    const K = NQ[nq].key;
-    const full = breadthRows().filter((r) => r[nq] > 0);
-    if (full.length < 2) { el.replaceChildren(); el.textContent = '—'; return; }
-    const first = full[0].d, last = full[full.length - 1].d;
-    const presetDom = () => {
-      const yrs = { '1y': 1, '3y': 3, '10y': 10 }[nrange];
-      return [yrs ? new Date(Math.max(+first, +d3.utcYear.offset(last, -yrs))) : first, last];
-    };
-    const clamp = ([a, b]) => [new Date(Math.max(+first, +a)), new Date(Math.min(+last, +b))];
-    let dom = nSel ? clamp(nSel) : presetDom();
-
-    const lvl = new Map(full.map((r) => [fD(r.d), r[nq]]));
-    const at = (d) => { const i = d3.bisector((r) => r.d).right(full, d) - 1; return i >= 0 ? full[i][nq] : null; };
-    const sigAll = sigRows().map((s) => ({ ...s, lv: lvl.get(fD(s.d)) ?? at(s.d) })).filter((s) => s.lv > 0);
-    const W = Math.max(280, el.clientWidth || 640);
-    const H = Math.round(Math.max(260, Math.min(460, W * 0.5)));
-    const m = { t: 12, r: 12, b: 26, l: 56 };
-    const fLv = d3.format(',.0f');
-    const bis = d3.bisector((r) => r.d).center;
-    el.replaceChildren();
-    const mainBox = document.createElement('div');
-    el.appendChild(mainBox);
-    const tip = makeTip(el);
-
-    // main chart, redrawn on every slider move
-    const renderMain = () => {
-      const all = full.filter((r) => r.d >= dom[0] && r.d <= dom[1]);
-      mainBox.replaceChildren();
-      tip.hidden = true;
-      if (all.length < 2) return;
-      const sig = sigAll.filter((s) => s.d >= dom[0] && s.d <= dom[1]);
-      const svg = d3.select(mainBox).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
-        .attr('aria-label', `${NQ[nq].name}（对数坐标）${fD(dom[0])} 至 ${fD(dom[1])}，实心点为全球广度买入信号，空心圈为卖出信号`);
-      const x = d3.scaleUtc().domain(dom).range([m.l, W - m.r]);
-      const [lo, hi] = d3.extent(all, (r) => r[nq]);
-      const y = d3.scaleLog().domain([lo * 0.95, hi * 1.05]).range([H - m.b, m.t]);
-      const pick = (ks) => { const c = []; for (let e = 2; e <= 6; e++) for (const k of ks) c.push(k * 10 ** e); return c.filter((v) => v >= lo * 0.95 && v <= hi * 1.05); };
-      let ticks = pick([1, 2, 5]);
-      if (ticks.length < 4) ticks = pick([1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8]);
-      if (ticks.length < 3) ticks = y.ticks(4).filter((v, i, a) => a.length < 6 || i % 2 === 0);
-      svg.append('g').attr('class', 'gb-grid').attr('transform', `translate(${m.l},0)`)
-        .call(d3.axisLeft(y).tickValues(ticks).tickSize(-(W - m.l - m.r)).tickFormat(d3.format(',')));
-      svg.append('g').attr('class', 'gb-axis').attr('transform', `translate(0,${H - m.b})`)
-        .call(d3.axisBottom(x).ticks(Math.max(2, Math.floor((W - m.l - m.r) / 80))).tickFormat(tfmt).tickSizeOuter(0));
-      svg.append('path').datum(all).attr('class', 'gb-price').attr('d', d3.line().x((r) => x(r.d)).y((r) => y(r[nq])));
-      const sells = sig.filter((s) => s.side === SELL), buys = sig.filter((s) => s.side === BUY);
-      svg.append('g').selectAll('circle').data(sells).join('circle')
-        .attr('cx', (s) => x(s.d)).attr('cy', (s) => y(s.lv)).attr('r', 4)
-        .style('fill', 'var(--color-panel)').style('stroke', dash.colors[1]).style('stroke-width', 2);
-      svg.append('g').selectAll('circle').data(buys).join('circle').attr('class', 'gb-sig')
-        .attr('cx', (s) => x(s.d)).attr('cy', (s) => y(s.lv)).attr('r', 5).style('fill', dash.colors[0]);
-
-      const ring = svg.append('circle').attr('r', 9).style('fill', 'none').style('stroke', 'var(--color-fg)').style('stroke-width', 1.5).style('display', 'none');
-      const show = (ev) => {
-        const [px, py] = d3.pointer(ev, svg.node());
-        const near = d3.least(sig, (s) => Math.hypot(x(s.d) - px, y(s.lv) - py));
-        if (near && Math.hypot(x(near.d) - px, y(near.lv) - py) < 18) {
-          ring.style('display', null).attr('cx', x(near.d)).attr('cy', y(near.lv));
-          const q = near[K], w = near.ACWI;
-          fillTip(tip, `${fD(near.d)} ${near.side}信号`, [
-            ['读数', `${p1(near.v)}（${near.c}/${near.n}）`],
-            [NQ[nq].short + ' 点位', fLv(near.lv)],
-            [NQ[nq].short + ' 1 个月后', q.r1 == null ? '未满 1 个月' : sgn(q.r1)],
-            [NQ[nq].short + ' 4 个月后', q.r4 == null ? '未满 4 个月' : sgn(q.r4)],
-            [NQ[nq].short + ' 4 个月内最大跌幅', q.r4 == null ? '进行中' : sgn(q.dd)],
-            ['ACWI 1 个月 / 4 个月后', `${w.r1 == null ? '—' : sgn(w.r1)} / ${w.r4 == null ? '—' : sgn(w.r4)}`],
-          ]);
-          placeTip(el, tip, x(near.d), y(near.lv));
-          return;
-        }
-        ring.style('display', 'none');
-        const r = all[bis(all, x.invert(px))];
-        if (!r) return;
-        fillTip(tip, fD(r.d), [[NQ[nq].name, fLv(r[nq])], ['同时跌破两条均线', `${p1(r.b)}（${r.nb}/${r.n}）`]]);
-        placeTip(el, tip, x(r.d), y(r[nq]));
-      };
-      svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b)
-        .attr('fill', 'transparent').style('touch-action', 'pan-y')
-        .on('pointermove', show).on('pointerdown', show)
-        .on('pointerleave', () => { ring.style('display', 'none'); tip.hidden = true; });
-    };
-
-    // time slider: whole history in miniature, drag the window or its edges
-    const SH = 64, sm = { t: 6, b: 20 };
-    const x2 = d3.scaleUtc().domain([first, last]).range([m.l, W - m.r]);
-    const [lo2, hi2] = d3.extent(full, (r) => r[nq]);
-    const y2 = d3.scaleLog().domain([lo2, hi2]).range([SH - sm.b, sm.t]);
-    const slider = d3.select(el).append('svg').attr('class', 'gb-slider').attr('width', W).attr('height', SH)
-      .attr('role', 'group').attr('aria-label', '时间滑块：拖动选框或两侧手柄选择上图的时间范围');
-    slider.append('path').datum(full).attr('class', 'gb-mini')
-      .attr('d', d3.area().x((r) => x2(r.d)).y0(SH - sm.b).y1((r) => y2(r[nq])));
-    slider.append('g').attr('class', 'gb-mini-sig').selectAll('line').data(sigAll.filter((s) => s.side === BUY)).join('line')
-      .attr('x1', (s) => x2(s.d)).attr('x2', (s) => x2(s.d)).attr('y1', SH - sm.b - 5).attr('y2', SH - sm.b)
-      .style('stroke', dash.colors[0]);
-    slider.append('g').attr('class', 'gb-axis').attr('transform', `translate(0,${SH - sm.b})`)
-      .call(d3.axisBottom(x2).ticks(Math.max(2, Math.floor((W - m.l - m.r) / 80))).tickFormat(d3.utcFormat('%Y年')).tickSizeOuter(0));
-    const label = document.createElement('p');
-    label.className = 'gb-range';
-    el.appendChild(label);
-    const setLabel = () => {
-      const yrs = (dom[1] - dom[0]) / (365.25 * DAY);
-      label.textContent = `显示 ${fD(dom[0])} 至 ${fD(dom[1])}（约 ${yrs >= 1 ? yrs.toFixed(1) + ' 年' : Math.round(yrs * 12) + ' 个月'}）。拖动下方滑块的选框平移，拖动两侧手柄缩放，点空白处恢复全部历史。`;
-    };
-    const grips = slider.append('g').attr('class', 'gb-grips').style('pointer-events', 'none');
-    const gripSel = grips.selectAll('rect').data([0, 1]).join('rect').attr('class', 'gb-grip')
-      .attr('width', 6).attr('height', 22).attr('rx', 3).attr('y', (SH - sm.b + sm.t) / 2 - 11);
-    const placeGrips = (s) => gripSel.attr('x', (i) => s[i] - 3);
-
-    const brush = d3.brushX().extent([[m.l, sm.t - 4], [W - m.r, SH - sm.b]]).handleSize(18)
-      .on('brush end', (ev) => {
-        if (ev.selection) placeGrips(ev.selection);
-        if (!ev.sourceEvent) return;            // moves made in code
-        if (!ev.selection) {                     // click on empty track: back to all history
-          if (ev.type === 'end') { nSel = null; nrange = 'all'; pressRange('all'); dash.draw('nasdaq-plot'); }
-          return;
-        }
-        let [a, b] = ev.selection.map(x2.invert);
-        if (b - a < MIN_SPAN) {
-          if (ev.type !== 'end') return;
-          b = new Date(Math.min(+last, +a + MIN_SPAN)); a = new Date(+b - MIN_SPAN);
-          bG.call(brush.move, [x2(a), x2(b)]);
-        }
-        dom = [a, b];
-        nSel = dom;
-        pressRange(Math.abs(b - last) < 3 * DAY && Math.abs(a - first) < 3 * DAY ? 'all' : '');
-        renderMain();
-        setLabel();
-      });
-    const bG = slider.append('g').attr('class', 'gb-brush').call(brush);
-    grips.raise();
-    bG.call(brush.move, [x2(dom[0]), x2(dom[1])]);
-    renderMain();
-    setLabel();
-  });
-
-  // ---------- stats
-  dash.draw('stats-body', (tb) => {
-    const S = dash.data('stats');
-    tb.replaceChildren();
-    if (S.status !== 'ok') { failRow(tb, 7, failText(S.status, '统计')); return; }
-    const BN = { ACWI: 'MSCI ACWI', IXIC: '纳斯达克综合', NDX: '纳斯达克100' };
-    let prev = null;
-    for (const r of S.data) {
-      const tr = document.createElement('tr');
-      cell(tr, r.bench === prev ? '' : (BN[r.bench] || r.bench));
-      prev = r.bench;
-      cell(tr, r.group, 'gb-l');
-      cell(tr, String(r.n));
-      cell(tr, num(r.hit1m) == null ? '—' : p0(+r.hit1m));
-      cell(tr, sgn(r.avg1m));
-      cell(tr, num(r.hit4m) == null ? '—' : p0(+r.hit4m));
-      cell(tr, sgn(r.avg4m));
-      tb.appendChild(tr);
-    }
-  });
-
-  // ---------- signal list
-  let side = BUY;
-  const sideBtns = document.querySelectorAll('#signals [data-side]');
-  for (const b of sideBtns) b.addEventListener('click', () => {
-    side = b.dataset.side;
-    for (const x of sideBtns) x.setAttribute('aria-pressed', String(x === b));
-    dash.draw('signals-body');
-  });
-  dash.draw('signals-body', (tb) => {
-    const S = dash.data('signals');
-    tb.replaceChildren();
-    if (S.status !== 'ok') { failRow(tb, 9, failText(S.status, '信号列表')); return; }
-    const K = NQ[nq].key;
-    const rows = S.data.filter((s) => s.side === side).sort((a, b) => (a.date < b.date ? 1 : -1));
-    for (const s of rows) {
-      const tr = document.createElement('tr');
-      cell(tr, s.date);
-      cell(tr, s.side);
-      cell(tr, p1(+s.reading));
-      cell(tr, String(s.count));
-      cell(tr, num(s.ACWI_r1m) == null ? '未满 1 个月' : sgn(s.ACWI_r1m));
-      cell(tr, num(s.ACWI_r4m) == null ? '未满 4 个月' : sgn(s.ACWI_r4m));
-      cell(tr, num(s[K + '_r1m']) == null ? '未满 1 个月' : sgn(s[K + '_r1m']));
-      cell(tr, num(s[K + '_r4m']) == null ? '未满 4 个月' : sgn(s[K + '_r4m']));
-      cell(tr, num(s[K + '_r4m']) == null ? '进行中' : sgn(s[K + '_dd4m']));
-      tb.appendChild(tr);
-    }
-  });
-
-  // ---------- validation against BofA
-  dash.draw('validation-body', (tb) => {
-    const V = dash.data('validation');
-    tb.replaceChildren();
-    if (V.status !== 'ok') { failRow(tb, 8, failText(V.status, '核对表')); return; }
-    for (const r of V.data) {
-      const tr = document.createElement('tr');
-      cell(tr, r.date);
-      cell(tr, r.side);
-      cell(tr, r.bofa, 'gb-l gb-wrap');
-      cell(tr, num(r.bofa_value) == null ? '—' : p1(+r.bofa_value));
-      cell(tr, num(r.replica_value) == null ? '—' : p1(+r.replica_value));
-      cell(tr, r.replica_count ?? '—');
-      cell(tr, r.replica_signal ?? '—');
-      const lag = num(r.lag_days);
-      cell(tr, lag == null ? '—' : (lag > 0 ? '+' : lag < 0 ? '−' : '') + Math.abs(lag));
-      tb.appendChild(tr);
-    }
-  });
+const charts = () => { hist(); nasdaq(); after(); };
+const load = async () => {
+  const get = (f) => fetch('data/' + f, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(f); return r; });
+  const [csv, site, now, acc] = await Promise.all([get('daily.csv').then((r) => r.text()), get('site.json').then((r) => r.json()), get('live.json').then((r) => r.json()).catch(() => null), get('accuracy.json').then((r) => r.json()).catch(() => null)]);
+  // columns: date, below, above, IXIC, NDX. d3.csvParse needs eval, which strict hosts forbid; csvParseRows does not.
+  days = d3.csvParseRows(csv).slice(1).map(([date, below, above, IXIC, NDX]) => ({ d: iso(date), below: +below, above: +above, net: (above - below) / site.latest.n, IXIC: +IXIC || null, NDX: +NDX || null }));
+  S = site; S.accuracy = acc; live = now; S.byDate = d3.group(S.signals, (q) => q.date);
+  figures(); board(); match(); charts();
+};
+pick('#hist-range', 'hist', hist); pick('#mk-base', 'base', move); pick('#nq-index', 'index', nasdaq);
+pick('#nq-range', 'range', () => { ui.win = null; nasdaq(); }); pick('#af-side', 'side', after); pick('#af-bench', 'bench', after);
+$('#nq-sell').addEventListener('click', (e) => { ui.sell = !ui.sell; e.target.setAttribute('aria-pressed', String(ui.sell)); $('#nq-sellkey').hidden = !ui.sell; nasdaq(); });
+$('#shock').addEventListener('input', (e) => { ui.shock = +e.target.value / 100; move(); });
+let seen = 0, wait; const ro = new ResizeObserver(() => { const w = document.documentElement.clientWidth; if (S.latest && w !== seen) { clearTimeout(wait); wait = setTimeout(charts, 120); } seen = w; });
+ro.observe(document.documentElement);
+load().catch((e) => { console.error(e); $('#stamp').textContent = '数据没有读出来，请刷新页面'; });
+setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 10 * 60 * 1000);
 }
-</script>
-
-<p class="gb-foot">源代码与数据：<a href="https://github.com/chaodu211-cell/Global-Breadth-Rule">GitHub 仓库</a>。复刻版指标，与美银原版可能存在差异。</p>
-</div>
-<script>
-dash.redraw();
-dash.load();
-let rT;
-let lastW = window.innerWidth;
-window.addEventListener('resize', () => {
-  if (window.innerWidth === lastW) return;
-  lastW = window.innerWidth;
-  clearTimeout(rT); rT = setTimeout(dash.redraw, 150);
-});
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', dash.redraw);
 </script>
 </body>
 </html>
